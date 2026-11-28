@@ -1,5 +1,5 @@
-# CI for an isère app (from the isere-hello-world template): the app on Linux, run and asked
-# for its greeting, and its FRDM-K64F firmware.
+# CI: the engine against ha.mr's own results, the app on Linux with both JS engines over
+# HTTP, and the FRDM-K64F firmware.
 name: Build
 
 on:
@@ -7,6 +7,23 @@ on:
   pull_request:
 
 jobs:
+  engine:
+    name: Engine (Node)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dictionaries and vectors match ha.mr's source
+        run: |
+          node tools/gen-dicts.mjs --check
+          node tools/gen-vectors.mjs --check
+
+      - name: The port reproduces ha.mr
+        run: node --test tests/engine.test.mjs
+
   linux:
     name: Linux (${{ matrix.runtime }})
     runs-on: ubuntu-24.04
@@ -16,6 +33,9 @@ jobs:
         runtime: [quickjs, jerryscript]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Check out isère and the submodules it needs
         run: |
@@ -30,14 +50,17 @@ jobs:
           cmake -B build -DJS_RUNTIME=${{ matrix.runtime }}
           cmake --build build -j"$(nproc)"
 
-      - name: Run it and ask for the greeting
+      - name: HTTP tests
         run: |
-          ./build/hello_world > hello.log 2>&1 &
+          ./build/isere_hamr > server.log 2>&1 &
           for i in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8080/__version && break; sleep 0.2; done
-          body="$(curl -sf http://127.0.0.1:8080/)"
+          ISERE_URL=http://127.0.0.1:8080 node --test tests/http.test.mjs
+          curl -s 'http://127.0.0.1:8080/__metrics?gc=1' | tee metrics.json
           kill %1
-          echo "GET / -> $body"
-          test "$body" = "hello from isère"
+
+      - name: Server log
+        if: always()
+        run: cat server.log
 
   frdm-k64f:
     name: FRDM-K64F firmware
@@ -65,11 +88,11 @@ jobs:
         run: |
           cmake -B build-k64f -DISERE_BOARD=frdm-k64f -DJS_RUNTIME=jerryscript -DARM_TOOLCHAIN_PATH="$ARM_TOOLCHAIN_PATH"
           cmake --build build-k64f -j"$(nproc)"
-          "$ARM_TOOLCHAIN_PATH/arm-none-eabi-size" build-k64f/hello_world.elf
+          "$ARM_TOOLCHAIN_PATH/arm-none-eabi-size" build-k64f/isere_hamr.elf
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hello_world-frdm-k64f
+          name: isere_hamr-frdm-k64f
           path: |
-            build-k64f/hello_world.elf
-            build-k64f/hello_world.bin
+            build-k64f/isere_hamr.elf
+            build-k64f/isere_hamr.bin

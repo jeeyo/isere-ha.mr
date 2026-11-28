@@ -1,8 +1,11 @@
 {
   "config": {
-    "greeting": "hello"
+    "base_url": ""
   },
   "routes": [
-    { "method": "GET", "path": "/", "module": "hello.js" }
-  ]
+    { "method": "GET", "path": "/", "module": "expand.js" },
+    { "method": "GET", "path": "/shorten", "module": "shorten.js" },
+    { "method": "POST", "path": "/shorten", "module": "shorten.js" }
+  ],
+  "assets": ["tld.bin", "sld.bin", "domain.bin", "path.bin", "index.html"]
 }

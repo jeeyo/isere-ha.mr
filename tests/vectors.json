@@ -1,0 +1,212 @@
+[
+  {
+    "link": "https://github.com/p2r3/ha.mr",
+    "payload": "xG_rgckF1v9BN",
+    "expands": "https://github.com/p2r3/ha.mr"
+  },
+  {
+    "link": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "payload": "j7pMu3mxN3NRItxG.uidHF",
+    "expands": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  },
+  {
+    "link": "https://youtu.be/dQw4w9WgXcQ",
+    "payload": "73GgTlaTXWc4nmF",
+    "expands": "https://youtu.be/dQw4w9WgXcQ"
+  },
+  {
+    "link": "https://en.wikipedia.org/wiki/Huffman_coding",
+    "payload": "FwnJ9G33mZrnDu0Al6r0P",
+    "expands": "https://en.wikipedia.org/wiki/Huffman_coding"
+  },
+  {
+    "link": "https://www.reddit.com/r/programming/comments/abc123/some_title/",
+    "payload": "JEhLbypAWYLwtEXzpD9pioNDGU3POFBQ8yfpKp-f",
+    "expands": "https://www.reddit.com/r/programming/comments/abc123/some_title/"
+  },
+  {
+    "link": "https://news.ycombinator.com/item?id=12345678",
+    "payload": "P7kWtGcynRnmW_8Ux",
+    "expands": "https://news.ycombinator.com/item?id=12345678"
+  },
+  {
+    "link": "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit",
+    "payload": "ftp3gA-v~TjSqbMqxPhv5OnBAT.S94lL5RU8Mhsm97_i5z6SNpgAcMQA",
+    "expands": "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit"
+  },
+  {
+    "link": "https://images.wikia.com/x.png",
+    "payload": "xOobtk87kH",
+    "expands": "https://images.wikia.com/x.png"
+  },
+  {
+    "link": "http://imgflip.com/i/abc",
+    "payload": "94YNFw.Ff",
+    "expands": "http://imgflip.com/i/abc"
+  },
+  {
+    "link": "http://example.com",
+    "payload": "1C9p",
+    "expands": "http://example.com"
+  },
+  {
+    "link": "example.com",
+    "payload": "1C9p",
+    "expands": "http://example.com"
+  },
+  {
+    "link": "EXAMPLE.COM/Path",
+    "payload": "DXFAqNNhG",
+    "expands": "http://example.com/Path"
+  },
+  {
+    "link": "https://www.example.com/",
+    "payload": "LD9p",
+    "expands": "https://www.example.com"
+  },
+  {
+    "link": "https://api.v2.example.com/users/42/",
+    "payload": "v.E7eD63_kYNDS5uCjqV",
+    "expands": "https://api.v2.example.com/users/42/"
+  },
+  {
+    "link": "http://example.com:8080/x",
+    "payload": "PcpHI~JMB",
+    "expands": "http://example.com:8080/x"
+  },
+  {
+    "link": "http://example.com:80/default-port",
+    "payload": "JYPuye5E~PksqmB",
+    "expands": "http://example.com/default-port"
+  },
+  {
+    "link": "https://example.com:443/",
+    "payload": "DD9p",
+    "expands": "https://example.com"
+  },
+  {
+    "link": "https://example.com:8443",
+    "payload": "n0UcBzI",
+    "expands": "https://example.com:8443"
+  },
+  {
+    "link": "http://example.com/index.html",
+    "payload": "DH5SA",
+    "expands": "http://example.com/index.html"
+  },
+  {
+    "link": "http://example.com/docs/index.php",
+    "payload": "bv3GIJRb",
+    "expands": "http://example.com/docs/index.php"
+  },
+  {
+    "link": "http://example.com/a/./b/../c",
+    "payload": "tMsqmPUT",
+    "expands": "http://example.com/a/c"
+  },
+  {
+    "link": "http://localhost:3000/api",
+    "payload": "Nhd8qVk~oggtTovZ~nA",
+    "expands": "http://localhost:3000/api"
+  },
+  {
+    "link": "http://my-router/",
+    "payload": "jhF.zJX3cIuB",
+    "expands": "http://my-router"
+  },
+  {
+    "link": "https://foo.zzzz/bar",
+    "payload": "du2IdTiBUL9aOcWsMA",
+    "expands": "https://foo.zzzz/bar"
+  },
+  {
+    "link": "http://10.0.0.109:8080/__version",
+    "payload": "bUapVO2hh678onBHEnE32XnhPH8osM",
+    "expands": "http://10.0.0.109:8080/__version"
+  },
+  {
+    "link": "http://[2001:db8::1]:8080/path",
+    "payload": "TMiY5O5EOIpDihOjrHORIWWTdPZO7Gl2H",
+    "expands": "http://[2001:db8::1]:8080/path"
+  },
+  {
+    "link": "http://[::1]/",
+    "payload": "nNoCxsimaVYZ7tSV3suz~RHJqc",
+    "expands": "http://[::1]"
+  },
+  {
+    "link": "https://example.com/search?q=hello+world&lang=en",
+    "payload": "9Y_.T-voS3EWKywzFfQkPQye8p75DZIE",
+    "expands": "https://example.com/search?q=hello+world&lang=en"
+  },
+  {
+    "link": "https://example.com/?a",
+    "payload": "tKTHJwT",
+    "expands": "https://example.com?a="
+  },
+  {
+    "link": "https://example.com/?a=1&b=&c",
+    "payload": "nhHs5VVXzqU2GWB",
+    "expands": "https://example.com?a=1&b=&c="
+  },
+  {
+    "link": "https://example.com/page#section-2",
+    "payload": "lyRJcMB2FV-8I_lWF",
+    "expands": "https://example.com/page#section-2"
+  },
+  {
+    "link": "https://example.com/#top",
+    "payload": "jPtQm4KA",
+    "expands": "https://example.com#top"
+  },
+  {
+    "link": "https://example.com/p?x=1#frag",
+    "payload": "fZPPbzbkZrKY8qD",
+    "expands": "https://example.com/p?x=1#frag"
+  },
+  {
+    "link": "https://example.com/%E4%BD%A0%E5%A5%BD",
+    "payload": "fNvmroS943mZCwMR1zC1TL",
+    "expands": "https://example.com/%e4%bd%a0%e5%a5%bd"
+  },
+  {
+    "link": "https://example.com/a%2Fb?u=http%3A%2F%2Fx.y",
+    "payload": "B-Y7kP93bdz~Buh1g5gE6vrDJ4BFSB",
+    "expands": "https://example.com/a%2fb?u=http%3a%2f%2fx.y"
+  },
+  {
+    "link": "https://example.com/~user/file.txt",
+    "payload": "f~5uEty1KB1vHFVTBvM",
+    "expands": "https://example.com/~user/file.txt"
+  },
+  {
+    "link": "https://example.com/hello world",
+    "payload": "NQ8r_d08JOuN5C.O",
+    "expands": "https://example.com/hello%20world"
+  },
+  {
+    "link": "https://example.com/caf%C3%A9?q=na%C3%AFve",
+    "payload": "HnAkOgiPNnuor2ydGrVjVLcU28C",
+    "expands": "https://example.com/caf%c3%a9?q=na%c3%afve"
+  },
+  {
+    "link": "https://example.com/UPPER/lower/123/MiXeD_09-xyz",
+    "payload": "BGeiYoWyRL.KjnWjDgaB7PmGn_NIGri",
+    "expands": "https://example.com/UPPER/lower/123/MiXeD_09-xyz"
+  },
+  {
+    "link": "https://example.com/!$&'()*+,;=:@",
+    "payload": "l887D4QHvp6wbjP9idF",
+    "expands": "https://example.com/!$&'()*+,;=:@"
+  },
+  {
+    "link": "https://www.amazon.com/Some-Product-Name-Here/dp/B08N5WRWNW/ref=sr_1_3?crid=2M096C61O4MLT&keywords=usb+c+cable&qid=1700000000&sprefix=usb+c%2Caps%2C150&sr=8-3",
+    "payload": "xGM0vtsMkoDsh8Ct1moW.7q16HNVVYoslGr_HDN02T-4YIcvLIa7IotjIW_YIdP.3GRXzoAO6ZmcKe-YuVF2v4_1~-6mX1m-nhxdswE9Ma4Z95KRkjnPaUqeabdP5rQS6RH",
+    "expands": "https://www.amazon.com/Some-Product-Name-Here/dp/B08N5WRWNW/ref=sr_1_3?crid=2M096C61O4MLT&keywords=usb+c+cable&qid=1700000000&sprefix=usb+c%2caps%2c150&sr=8-3"
+  },
+  {
+    "link": "https://example.org/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/u/v/w/x/y/z",
+    "payload": "tusUgMVEp4d_GuGxLHeLmNwhoferlf0rozumjVjgpGPda8iQzgebPD2zt~du5huC",
+    "expands": "https://example.org/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/u/v/w/x/y/z"
+  }
+]
