@@ -12,11 +12,12 @@ const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/vectors.json')
 const get = (p, init) => fetch(BASE + p, { redirect: 'manual', ...init });
 
 describe(`ha.mr over HTTP (${BASE})`, () => {
-  it('serves the front page', async () => {
-    const r = await get('/');
+  it('has no front page, and serves the dictionaries as they are', async () => {
+    assert.equal((await get('/')).status, 404);
+    assert.equal((await get('/index.js')).status, 404);
+    const r = await get('/tld.bin');
     assert.equal(r.status, 200);
-    assert.match(r.headers.get('content-type'), /text\/html/);
-    assert.match(await r.text(), /ha\.mr on isère/);
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), fs.readFileSync(path.join(ROOT, 'app/tld.bin')));
   });
 
   for (const v of vectors) {
@@ -45,5 +46,6 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     assert.equal((await get(`/shorten?url=${encodeURIComponent('ftp://example.com/')}`)).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('https://u:p@example.com/')}`)).status, 400);
     assert.equal((await get('/?not$valid')).status, 400);
+    assert.equal((await get('/shorten', { method: 'PUT', body: 'x' })).status, 405);
   });
 });

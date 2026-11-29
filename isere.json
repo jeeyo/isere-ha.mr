@@ -1,0 +1,8 @@
+{
+  "name": "isere-hamr",
+  "description": "ha.mr's link compressor: a URL shortener with no database",
+  "version": "0.1.0",
+  "env": {
+    "base_url": ""
+  }
+}

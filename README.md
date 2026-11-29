@@ -14,19 +14,18 @@ location: https://github.com/p2r3/ha.mr
 
 | | |
 |---|---|
-| `GET /` | A small page with a form. |
 | `GET /?<payload>` | 302 to the link the payload stands for; 400 if it isn't one. |
 | `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands }`. |
 | `POST /shorten` | The same, with the link as the body. |
 
-Short links use `base_url` from `app/routes.json` when it is set, otherwise the request's `Host`.
+Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the request's `Host`. All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
 
 ## What is ported, and what isn't
 
 - **The engine is ha.mr's, bit for bit.** `app/hamr.js` is ha.mr's `compress()` and `decompress()` with the algorithm unchanged. `tests/vectors.json` holds what ha.mr's own code (`third_party/ha.mr/compress.js`, run by Node) makes of 43 links, and CI checks that the port reproduces every one: in Node, and over HTTP on both JS engines.
 - **The dictionaries live in flash.** As JS objects, ha.mr's 3,742 dictionary entries need about 600 KB of heap; the FRDM-K64F's JS heap is 96 KB. `tools/gen-dicts.mjs` turns them into binary assets (84 KB of flash) that `app/dict.js` binary-searches a few bytes at a time through `isere.asset()`.
 - **A different output alphabet.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its alphabet includes `#`, `?` and `&`. Here the server decodes, so the payload goes in the query string and uses the 66 characters a URL never escapes (`A-Z a-z 0-9 - . _ ~`). The number underneath is ha.mr's; only its spelling differs, so these links aren't interchangeable with ha.mr's own.
-- **Not ported:** the emoji and QR alphabets, and the web page's QR code generator.
+- **Not ported:** the web page (with its QR code generator) and the emoji and QR alphabets. This is an API: shorten and redirect.
 - **Links are parsed strictly.** isère's `URL` is minimal, so `parseLink()` does what ha.mr gets from a browser's URL parser for http(s) links (lower-cased host, default ports dropped, `.` and `..` segments resolved). It refuses other protocols, credentials, and non-ASCII host names (a browser would punycode those; isère can't).
 
 ## On the FRDM-K64F
