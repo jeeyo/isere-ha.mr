@@ -18,7 +18,7 @@ location: https://github.com/p2r3/ha.mr
 | `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands }`. |
 | `POST /shorten` | The same, with the link as the body. |
 
-Short links use `base_url` from `app/config.json` when it is set, otherwise the request's `Host`. All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
+Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the request's `Host`. All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
 
 ## What is ported, and what isn't
 
