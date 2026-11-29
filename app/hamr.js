@@ -25,6 +25,9 @@ const subalphabets = [
 // includes # and ?, which work only after the # of its links, where no server looks.
 export const PATH_SAFE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split('')
 
+// ha.mr's own ASCII alphabet (github.com/p2r3/ha.mr, docs/alphabets.js), for links after a #
+export const HA_MR_ASCII = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz".split('')
+
 // the dictionaries, opened on first use
 let dicts = null
 function d() {
@@ -133,6 +136,11 @@ function stringToNumber(string, alphabet) {
     number = number * alphabetSize + BigInt(digit) + 1n
   }
   return number
+}
+
+// a payload spelled in one alphabet, spelled in another: the number underneath is the same
+export function respell(payload, from = PATH_SAFE, to = HA_MR_ASCII) {
+  return numberToString(stringToNumber(payload, from), to)
 }
 
 // ----------------------------------------------------------------- IPv6

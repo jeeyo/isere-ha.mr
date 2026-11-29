@@ -78,12 +78,21 @@
     <div class="meta" id="meta"></div>
 
     <div class="twin">
+      <p class="label">Shorter, in ha.mr's 83 characters</p>
+      <div class="short">
+        <a id="hash" href="#" rel="noopener"></a>
+        <button class="copy" data-for="hash" type="button">Copy</button>
+      </div>
+      <div class="meta" id="hashmeta">The payload goes after a #, so it can use ha.mr's alphabet of 83 characters instead of the 66 a query string carries. Opening it needs JavaScript, and some apps cut links at characters like ] or ).</div>
+    </div>
+
+    <div class="twin">
       <p class="label">The same link on ha.mr</p>
       <div class="short">
         <a id="hamr" href="#" rel="noopener"></a>
         <button class="copy" data-for="hamr" type="button">Copy</button>
       </div>
-      <div class="meta">The board compresses exactly as <a href="https://ha.mr">ha.mr</a> does: this is the same number, spelled in ha.mr's alphabet. ha.mr decodes it in your browser and asks before it redirects.</div>
+      <div class="meta">The board compresses exactly as <a href="https://ha.mr">ha.mr</a> does: this is the link above, on ha.mr's domain. ha.mr decodes it in your browser and asks before it redirects.</div>
     </div>
   </div>
 
@@ -93,14 +102,14 @@
   </div>
 </main>
 <script type="module">
-  import { hamrLink } from './hamr-link.js'
+  import { hamrLink, hamrPayload } from './hamr-link.js'
 
   // the board's API, through the Cloudflare Tunnel; ?api=http://10.0.0.109:8080 tries another
   const API = new URLSearchParams(location.search).get('api') || 'https://jeee.you'
 
   const $ = (id) => document.getElementById(id)
   const form = $('form'), input = $('url'), go = $('go'), error = $('error')
-  const result = $('result'), short = $('short'), meta = $('meta'), hamr = $('hamr')
+  const result = $('result'), short = $('short'), meta = $('meta'), hamr = $('hamr'), hash = $('hash')
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
@@ -117,7 +126,9 @@
       }
       const body = await res.json()
       short.textContent = short.href = body.short
-      hamr.textContent = hamr.href = hamrLink(body.payload)
+      hamr.textContent = hamr.href = body.hamr || hamrLink(body.payload)
+      const hashShort = body.hash_short || body.short.replace(/\/\?.*$/, '/#' + hamrPayload(body.payload))
+      hash.textContent = hash.href = hashShort
       const saved = link.length - body.short.length
       meta.textContent = saved > 0
         ? `${body.short.length} characters instead of ${link.length}.`

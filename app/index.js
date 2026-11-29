@@ -1,8 +1,12 @@
-// The app's one handler; isère sends it every request. Two things it does:
+// The app's one handler; isère sends it every request. What it does:
 //   GET /?<payload>              302 to the link the payload stands for; 400 if it isn't one
+//   GET /                        hash.html: a short link in ha.mr's spelling, /#<payload>,
+//                                which the page respells as /?<payload> in the browser
 //   GET /shorten?url=<link>      the short link, as text; POST /shorten takes the link as the
 //                                body. ?format=json (or Accept: application/json) answers
-//                                { short, payload, expands }.
+//                                { short, payload, expands, hash_short, hamr }: hash_short is
+//                                the same link in ha.mr's 83-character spelling after a #
+//                                (a little shorter; needs JavaScript), hamr the same on ha.mr.
 // Nothing is stored: the short link is the long one, compressed (see hamr.js). The .bin
 // dictionaries next to this file are also served as they are, at /tld.bin and so on.
 //
@@ -10,7 +14,7 @@
 // links and payloads are capped (env.max_link_length, env.max_payload_length), since the
 // board spends about 3.7 ms of CPU per character shortening and nothing else runs meanwhile;
 // and behind a proxy, short links take the scheme and host it forwards.
-import { compress, decompress, LinkError } from './hamr.js'
+import { compress, decompress, respell, LinkError } from './hamr.js'
 
 const CORS = { 'access-control-allow-origin': '*' }
 
@@ -61,9 +65,16 @@ async function shorten(request, env, query) {
     if (e instanceof LinkError) return text(`${e.message}\n`, 400, CORS)
     throw e
   }
-  const short = `${baseUrl(request, env)}/?${payload}`
+  const base = baseUrl(request, env)
+  const short = `${base}/?${payload}`
   const json = params.get('format') === 'json' || (request.headers.get('accept') || '').indexOf('application/json') >= 0
-  if (json) return Response.json({ short, payload, expands: decompress(payload) }, { headers: CORS })
+  if (json) {
+    const hash = respell(payload)
+    return Response.json({
+      short, payload, expands: decompress(payload),
+      hash_short: `${base}/#${hash}`, hamr: `https://ha.mr#${hash}`,
+    }, { headers: CORS })
+  }
   return text(`${short}\n`, 200, CORS)
 }
 
@@ -80,9 +91,13 @@ export default {
       }
       return shorten(request, env, query)
     }
-    if (path === '/' && query) {
+    if (path === '/') {
       if (!get) return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } })
-      return expand(query, env)
+      if (query) return expand(query, env)
+      // the hash never reaches a server: hash.html reads it in the browser
+      return new Response(isere.asset('hash.html').text(), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+      })
     }
     return text('not found; GET /shorten?url=<link> makes a short link\n', 404)
   },

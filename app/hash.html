@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>jeee.you</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #151412; color: #ece8df; }
+  p { max-width: 32em; padding: 0 16px; text-align: center; }
+  a { color: #f97316; }
+</style>
+</head>
+<body>
+<p id="msg">Opening the link…</p>
+<script>
+  // A short link in ha.mr's 83-character alphabet, after the # (https://jeee.you/#<payload>),
+  // exactly as ha.mr spells it. The board can't see a #, so this page respells the payload in
+  // the 66 characters a query string carries and goes to /?<payload>, which the board
+  // answers with the 302. The same respelling as site/hamr-link.js, the other way round.
+  (function () {
+    var HA_MR = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz"
+    var JEEE_YOU = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'
+    var msg = document.getElementById('msg')
+    var payload = decodeURIComponent(location.hash.slice(1)).replace(/\s/g, '')
+    if (!payload) {
+      msg.innerHTML = 'Short links with no database. Make one at <a href="https://jeeyo.github.io/jeee.you/">jeeyo.github.io/jeee.you</a>.'
+      return
+    }
+    try {
+      var number = BigInt(0), size = BigInt(HA_MR.length)
+      for (var i = payload.length - 1; i >= 0; i--) {
+        var digit = HA_MR.indexOf(payload[i])
+        if (digit < 0) throw new Error('invalid character ' + payload[i])
+        number = number * size + BigInt(digit) + BigInt(1)
+      }
+      var out = '', base = BigInt(JEEE_YOU.length)
+      while (number > BigInt(0)) {
+        number = number - BigInt(1)
+        out += JEEE_YOU[Number(number % base)]
+        number = number / base
+      }
+      location.replace('/?' + out)
+    } catch (e) {
+      msg.textContent = 'This is not a short link: ' + e.message + '.'
+    }
+  })()
+</script>
+</body>
+</html>

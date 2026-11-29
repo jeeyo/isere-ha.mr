@@ -9,11 +9,16 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = (process.env.ISERE_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
 const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/vectors.json'), 'utf8'));
+const hamr = await import('../third_party/ha.mr/compress.js');
+const { HA_MR } = await import('../site/hamr-link.js');
 const get = (p, init) => fetch(BASE + p, { redirect: 'manual', ...init });
 
 describe(`ha.mr over HTTP (${BASE})`, () => {
-  it('has no front page, and serves the dictionaries as they are', async () => {
-    assert.equal((await get('/')).status, 404);
+  it('serves the #-link page at /, and the dictionaries as they are', async () => {
+    const root = await get('/');
+    assert.equal(root.status, 200);
+    assert.match(root.headers.get('content-type'), /text\/html/);
+    assert.match(await root.text(), /location\.replace\('\/\?'/);
     assert.equal((await get('/index.js')).status, 404);
     const r = await get('/tld.bin');
     assert.equal(r.status, 200);
@@ -28,6 +33,8 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
       assert.equal(body.payload, v.payload);
       assert.equal(body.expands, v.expands);
       assert.equal(body.short, `${new URL(BASE).origin}/?${v.payload}`);
+      assert.equal(body.hash_short, `${new URL(BASE).origin}/#${hamr.compress(v.link, HA_MR)}`);
+      assert.equal(body.hamr, `https://ha.mr#${hamr.compress(v.link, HA_MR)}`);
 
       const r = await get(`/?${v.payload}`);
       assert.equal(r.status, 302);

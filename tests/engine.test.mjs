@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/vectors.json'), 'utf8'));
@@ -23,7 +24,7 @@ globalThis.isere = {
   },
 };
 
-const { compress, decompress, parseLink, LinkError } = await import('../app/hamr.js');
+const { compress, decompress, parseLink, respell, LinkError } = await import('../app/hamr.js');
 const hamr = await import('../third_party/ha.mr/compress.js');
 const { HA_MR, hamrPayload, hamrLink } = await import('../site/hamr-link.js');
 
@@ -70,6 +71,33 @@ describe('the same links on ha.mr', () => {
       assert.equal(hamr.decompress(theirs, HA_MR), v.expands);
     });
   }
+
+  it('respells on the board (app/hamr.js) as ha.mr spells', () => {
+    for (const v of vectors) assert.equal(respell(v.payload), hamr.compress(v.link, HA_MR), v.link);
+  });
+
+  // app/hash.html, the page at / that turns https://jeee.you/#<ha.mr spelling> into /?<ours>
+  const page = fs.readFileSync(path.join(ROOT, 'app/hash.html'), 'utf8');
+  const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
+  const openHash = (hash) => {
+    const result = { to: null, text: '' };
+    const msg = { set textContent(t) { result.text = t; }, set innerHTML(t) { result.text = t; } };
+    vm.runInNewContext(script, {
+      location: { hash, replace: (to) => { result.to = to; } },
+      document: { getElementById: () => msg },
+      BigInt, decodeURIComponent,
+    });
+    return result;
+  };
+
+  it('opens /#<ha.mr spelling> as /?<ours> in the browser (app/hash.html)', () => {
+    for (const v of vectors) {
+      assert.equal(openHash('#' + hamr.compress(v.link, HA_MR)).to, `/?${v.payload}`, v.link);
+    }
+    assert.equal(openHash('').to, null);
+    assert.equal(openHash('#bad\u00e9').to, null);
+    assert.match(openHash('#bad\u00e9').text, /not a short link/);
+  });
 
   it('builds ha.mr links the way ha.mr does', () => {
     const v = vectors.find((x) => x.link === 'https://github.com/p2r3/ha.mr') || vectors[0];

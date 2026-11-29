@@ -32,7 +32,8 @@ browser ── GitHub Pages (site/index.html)
 | | |
 |---|---|
 | `GET /?<payload>` | 302 to the link the payload stands for; 400 if it isn't one, 414 if it's too long. |
-| `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands }`. 414 for links over 256 characters. Any origin may call it (CORS). |
+| `GET /#<payload>` | The same link in ha.mr's 83-character spelling: `/` serves a small page (`app/hash.html`) whose script respells the payload and goes to `/?<payload>`. |
+| `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands, hash_short, hamr }`. 414 for links over 256 characters. Any origin may call it (CORS). |
 | `POST /shorten` | The same, with the link as the body. |
 
 Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the scheme and host the request came in on (`X-Forwarded-Proto` and `X-Forwarded-Host` behind a proxy, else `Host`). All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
@@ -41,7 +42,7 @@ Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwi
 
 - **The engine is ha.mr's, bit for bit.** `app/hamr.js` is ha.mr's `compress()` and `decompress()` with the algorithm unchanged. `tests/vectors.json` holds what ha.mr's own code (`third_party/ha.mr/compress.js`, run by Node) makes of 43 links, and CI checks that the port reproduces every one: in Node, and over HTTP on both JS engines.
 - **The dictionaries live in flash.** As JS objects, ha.mr's 3,742 dictionary entries need about 600 KB of heap; the FRDM-K64F's JS heap is 96 KB. `tools/gen-dicts.mjs` turns them into binary assets (84 KB of flash) that `app/dict.js` binary-searches a few bytes at a time through `isere.asset()`.
-- **A different output alphabet.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its alphabet includes `#`, `?` and `&`. Here the server decodes, so the payload goes in the query string and uses the 66 characters a URL never escapes (`A-Z a-z 0-9 - . _ ~`). The number underneath is ha.mr's; only its spelling differs, so these links aren't interchangeable with ha.mr's own.
+- **Two spellings of the same number.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its 83-character alphabet includes `#`, `?` and `&`. Here the board decodes, so the default short link carries the payload in the query string, in the 66 characters a URL never escapes (`A-Z a-z 0-9 - . _ ~`): `jeee.you/?xG_rgckF1v9BN`. It works anywhere, `curl` included, with one 302. The same number in ha.mr's spelling works too, after a `#`: `jeee.you/#OhvUjZg4]p;g`, about 5% shorter and with exactly ha.mr's payload (`ha.mr#OhvUjZg4]p;g` is the same link). That form needs JavaScript: the board serves a small page at `/` that respells the hash and goes to the `/?` link. Some apps also cut links at characters like `]` or `)`, which ha.mr's alphabet includes.
 - **Not ported:** ha.mr's QR code generator and its emoji and QR alphabets. The web page (`site/`) is new and much smaller: a form that calls the API.
 - **Links are parsed strictly.** isère's `URL` is minimal, so `parseLink()` does what ha.mr gets from a browser's URL parser for http(s) links (lower-cased host, default ports dropped, `.` and `..` segments resolved). It refuses other protocols, credentials, and non-ASCII host names (a browser would punycode those; isère can't).
 
