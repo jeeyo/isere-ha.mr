@@ -10,7 +10,7 @@ HTTP/2 302
 location: https://github.com/p2r3/ha.mr
 ```
 
-The web page is `site/`, on GitHub Pages; it calls the API from the browser.
+The web page is `site/`, on GitHub Pages; it calls the API from the browser, and shows each short link on [ha.mr](https://ha.mr) as well: the same number in ha.mr's alphabet (`site/hamr-link.js`), which ha.mr itself expands to the same link. `tests/engine.test.mjs` checks that against ha.mr's own `compress()` and `decompress()` for every link in `tests/vectors.json`.
 
 ## How it's served
 

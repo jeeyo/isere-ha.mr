@@ -24,6 +24,8 @@ globalThis.isere = {
 };
 
 const { compress, decompress, parseLink, LinkError } = await import('../app/hamr.js');
+const hamr = await import('../third_party/ha.mr/compress.js');
+const { HA_MR, hamrPayload, hamrLink } = await import('../site/hamr-link.js');
 
 describe('engine (Node)', () => {
   for (const v of vectors) {
@@ -55,5 +57,22 @@ describe('engine (Node)', () => {
         v.link,
       );
     }
+  });
+});
+
+// The page shows each short link on ha.mr too (site/hamr-link.js): the same number, spelled in
+// ha.mr's alphabet. It must be exactly what ha.mr's own code makes of the link, and expand back.
+describe('the same links on ha.mr', () => {
+  for (const v of vectors) {
+    it(`respells ${v.payload} as ha.mr would`, () => {
+      const theirs = hamrPayload(v.payload);
+      assert.equal(theirs, hamr.compress(v.link, HA_MR));
+      assert.equal(hamr.decompress(theirs, HA_MR), v.expands);
+    });
+  }
+
+  it('builds ha.mr links the way ha.mr does', () => {
+    const v = vectors.find((x) => x.link === 'https://github.com/p2r3/ha.mr') || vectors[0];
+    assert.equal(hamrLink(v.payload), `https://ha.mr#${hamr.compress(v.link, HA_MR)}`);
   });
 });

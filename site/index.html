@@ -46,11 +46,14 @@
     font: 1.05rem/1.4 ui-monospace, "SF Mono", Menlo, monospace;
   }
   .short button { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 8px 12px; font-size: 0.9rem; }
+  .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 4px; }
+  .twin { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .twin .short a { font-size: 0.95rem; }
   .meta { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
   .error { color: var(--err); margin-top: 16px; min-height: 1.5em; }
   .how { margin-top: 56px; color: var(--muted); font-size: 0.95rem; border-top: 1px solid var(--line); padding-top: 20px; }
   .how p { margin: 0 0 10px; }
-  .how a { color: inherit; }
+  .how a, .meta a { color: inherit; }
   code { font: 0.9em ui-monospace, "SF Mono", Menlo, monospace; }
   @media (max-width: 480px) { form { flex-direction: column; } h1 { font-size: 2rem; } }
 </style>
@@ -67,11 +70,21 @@
   <div class="error" id="error" role="alert"></div>
 
   <div class="result" id="result" aria-live="polite">
+    <p class="label">Short link</p>
     <div class="short">
       <a id="short" href="#" rel="noopener"></a>
-      <button id="copy" type="button">Copy</button>
+      <button class="copy" data-for="short" type="button">Copy</button>
     </div>
     <div class="meta" id="meta"></div>
+
+    <div class="twin">
+      <p class="label">The same link on ha.mr</p>
+      <div class="short">
+        <a id="hamr" href="#" rel="noopener"></a>
+        <button class="copy" data-for="hamr" type="button">Copy</button>
+      </div>
+      <div class="meta">The board compresses exactly as <a href="https://ha.mr">ha.mr</a> does: this is the same number, spelled in ha.mr's alphabet. ha.mr decodes it in your browser and asks before it redirects.</div>
+    </div>
   </div>
 
   <div class="how">
@@ -79,13 +92,15 @@
     <p>Links up to 256 characters, http and https only. Source: <a href="https://github.com/jeeyo/jeee.you">jeeyo/jeee.you</a>.</p>
   </div>
 </main>
-<script>
+<script type="module">
+  import { hamrLink } from './hamr-link.js'
+
   // the board's API, through the Cloudflare Tunnel; ?api=http://10.0.0.109:8080 tries another
   const API = new URLSearchParams(location.search).get('api') || 'https://jeee.you'
 
   const $ = (id) => document.getElementById(id)
   const form = $('form'), input = $('url'), go = $('go'), error = $('error')
-  const result = $('result'), short = $('short'), meta = $('meta'), copy = $('copy')
+  const result = $('result'), short = $('short'), meta = $('meta'), hamr = $('hamr')
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
@@ -102,12 +117,13 @@
       }
       const body = await res.json()
       short.textContent = short.href = body.short
+      hamr.textContent = hamr.href = hamrLink(body.payload)
       const saved = link.length - body.short.length
       meta.textContent = saved > 0
         ? `${body.short.length} characters instead of ${link.length}.`
         : `${body.short.length} characters (this link doesn't compress well).`
       result.classList.add('show')
-      copy.textContent = 'Copy'
+      for (const b of document.querySelectorAll('.copy')) b.textContent = 'Copy'
     } catch (err) {
       result.classList.remove('show')
       error.textContent = err instanceof TypeError ? 'The board could not be reached. It may be offline.' : err.message
@@ -117,14 +133,16 @@
     }
   })
 
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(short.href)
-      copy.textContent = 'Copied'
-    } catch {
-      copy.textContent = 'Select and copy'
-    }
-  })
+  for (const button of document.querySelectorAll('.copy')) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($(button.dataset.for).textContent)
+        button.textContent = 'Copied'
+      } catch {
+        button.textContent = 'Select and copy'
+      }
+    })
+  }
 </script>
 </body>
 </html>
