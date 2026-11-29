@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>jeee.you</title>
+<meta name="description" content="ha.mr's link compressor, ported to a microcontroller: the short link is the long one, compressed.">
+<style>
+  :root {
+    --bg: #f6f4ef; --fg: #1d1b18; --muted: #6b665d; --line: #d9d4c8;
+    --accent: #c2410c; --accent-fg: #fff; --err: #b91c1c; --card: #fffdf8;
+    --warn-bg: #fef9c3; --warn-line: #facc15; --warn-fg: #713f12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412; --fg: #ece8df; --muted: #9b958a; --line: #34312b;
+      --accent: #f97316; --accent-fg: #151412; --err: #f87171; --card: #1c1a17;
+      --warn-bg: #2b2507; --warn-line: #a16207; --warn-fg: #fde68a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 72px 16px 48px; }
+  code { font: 0.9em ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* making a short link */
+  h1 { font: 600 2.4rem/1.1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 32px; }
+  form { display: flex; gap: 8px; }
+  input {
+    flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: var(--fg);
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  button {
+    padding: 12px 18px; font: 600 1rem/1 inherit; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-fg); cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  .result { margin-top: 20px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .short { display: flex; gap: 8px; align-items: center; }
+  .short + .short { margin-top: 8px; }
+  .pct { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+  .short a {
+    flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--fg);
+    font: 1.05rem/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .short button { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 8px 12px; font-size: 0.9rem; }
+  .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 4px; }
+  .error { color: var(--err); margin-top: 16px; min-height: 1.5em; }
+  .how { margin-top: 56px; color: var(--muted); font-size: 0.95rem; border-top: 1px solid var(--line); padding-top: 20px; }
+  .how p { margin: 0 0 10px; }
+  .how a, .lede a { color: inherit; }
+  .disclaimer { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--warn-line); border-radius: 10px; background: var(--warn-bg); color: var(--warn-fg); font-size: 0.95rem; }
+  .disclaimer p { margin: 0; }
+  .disclaimer .label { color: inherit; font-weight: 600; margin-bottom: 4px; }
+  .disclaimer code { overflow-wrap: anywhere; }
+  @media (max-width: 480px) { form { flex-direction: column; } h1 { font-size: 2rem; } }
+
+  /* opening a short link */
+  body.opening { display: grid; place-items: center; }
+  #open { width: 100%; max-width: 36em; padding: 24px 16px; text-align: center; }
+  .muted { color: var(--muted); }
+  .to { margin: 0 0 24px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font: 0.95rem/1.4 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+  .to a { color: var(--fg); }
+  .go { display: inline-block; padding: 12px 28px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; text-decoration: none; }
+  .go:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  #why { color: var(--err); }
+  #bad a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main id="make">
+  <h1>jeee.you</h1>
+  <p class="lede">Link <s>shortener</s> compressor ported from <a href="https://github.com/p2r3/ha.mr">ha.mr</a></p>
+
+  <form id="form">
+    <input id="url" type="url" required placeholder="https://example.com/a/long/link" autocomplete="off" autofocus aria-label="Link to shorten">
+    <button id="shorten" type="submit">Shorten</button>
+  </form>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="result" id="result" aria-live="polite" hidden>
+    <p class="label">Short links</p>
+    <div class="short">
+      <a id="short" href="#" rel="noopener"></a>
+      <span class="pct" id="short-pct"></span>
+      <button class="copy" data-for="short" type="button">Copy</button>
+    </div>
+    <div class="short">
+      <a id="hamr" href="#" rel="noopener"></a>
+      <span class="pct" id="hamr-pct"></span>
+      <button class="copy" data-for="hamr" type="button">Copy</button>
+    </div>
+    <aside class="disclaimer">
+      <p class="label">Disclaimer ⚠️</p>
+      <p>Please don't use <code id="warn-link"></code> in production</p>
+    </aside>
+  </div>
+
+  <div class="how">
+    <p><a href="https://github.com/p2r3/ha.mr">ha.mr</a> is URL-aware: it takes a link apart into its scheme, domain, path, query and fragment, and encodes each with Huffman dictionaries of common domains and URL fragments. <a href="https://youtu.be/TOr1Vvji6jA">[video]</a></p>
+    <p>This port is running on <a href="https://github.com/jeeyo/isere">isère</a>, a JavaScript serverless platform, on an NXP FRDM-K64F board: a 120 MHz Arm Cortex-M4F with 1 MB of flash and 256 KB of RAM.</p>
+    <p>Source: <a href="https://github.com/jeeyo/jeee.you">github.com/jeeyo/jeee.you</a></p>
+  </div>
+  <noscript><p>This page needs JavaScript. Without it: <code>curl 'https://jeee.you/shorten?url=&lt;link&gt;'</code>, and <code>curl 'https://jeee.you/expand?&lt;percent-encoded payload&gt;'</code> for where a short link goes.</p></noscript>
+</main>
+
+<div id="open" hidden>
+  <p id="loading" class="muted">Opening the link…</p>
+  <div id="ask" hidden>
+    <p class="muted">This short link goes to</p>
+    <p class="to"><a id="to" rel="noreferrer"></a></p>
+    <a class="go" id="go" rel="noreferrer">Proceed</a>
+  </div>
+  <div id="bad" hidden>
+    <p id="why"></p>
+    <p class="muted"><a href="/">Make a short link</a></p>
+  </div>
+</div>
+
+<script>
+  // One page, served by the board from flash at /, for both jobs. A short link is
+  // https://jeee.you/#<payload>, the payload exactly as ha.mr spells it; a # never reaches a
+  // server, so the page itself tells the two apart: with a payload it asks the board where the
+  // link goes (/expand?<percent-encoded payload>; ha.mr's alphabet has # & ? and /) and shows
+  // it before going there, as ha.mr does; without one, it makes short links (/shorten).
+  const $ = (id) => document.getElementById(id)
+
+  function showOpen(id) {
+    for (const s of ['loading', 'ask', 'bad']) $(s).hidden = s !== id
+  }
+
+  function open(payload) {
+    showOpen('loading')
+    return fetch('/expand?' + encodeURIComponent(payload))
+      .then((r) => r.text().then((t) => {
+        if (r.ok) return t.trim()
+        throw new Error(r.status === 400 || r.status === 414 ? 'This is not a jeee.you short link.' : (t.trim() || `The board answered ${r.status}.`))
+      }))
+      .then((target) => {
+        if (!/^https?:\/\//i.test(target)) throw new Error('This is not a jeee.you short link.')
+        $('to').textContent = target
+        $('to').href = target
+        $('go').href = target
+        showOpen('ask')
+        $('go').focus()
+      })
+      .catch((e) => {
+        $('why').textContent = e instanceof TypeError ? 'The board could not be reached; it may be offline.' : e.message
+        showOpen('bad')
+      })
+  }
+
+  // the payload in the address bar, or '' (a browser may percent-encode some of its characters)
+  function payloadOf(hash) {
+    let payload = hash.slice(1)
+    try { payload = decodeURIComponent(payload) } catch (e) {}
+    return payload.replace(/\s/g, '')
+  }
+
+  // which of the page's two jobs the address asks for; again when only the # changes, as when
+  // a short link made here is opened in the same tab
+  function route() {
+    const payload = payloadOf(location.hash)
+    $('make').hidden = !!payload
+    $('open').hidden = !payload
+    document.body.classList.toggle('opening', !!payload)
+    if (payload) return open(payload)
+  }
+
+  // how much shorter a link is than the one given, in characters
+  function shorterBy(s, link) {
+    const d = Math.round((1 - s.length / link.length) * 100)
+    return d > 0 ? `${d}% shorter` : d < 0 ? `${-d}% longer` : 'same length'
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    let link = $('url').value.trim()
+    if (!/^https?:\/\//i.test(link)) link = 'https://' + link
+    $('error').textContent = ''
+    $('shorten').disabled = true
+    $('shorten').textContent = 'Shortening…'
+    try {
+      const res = await fetch(`/shorten?url=${encodeURIComponent(link)}`)
+      if (!res.ok) {
+        const why = res.status === 429 ? 'Too many links at once; try again in a minute.' : (await res.text()).trim()
+        throw new Error(why || `The board answered ${res.status}.`)
+      }
+      // the board answers the short link as text; its payload, after the #, is exactly ha.mr's
+      const made = (await res.text()).trim()
+      const hamr = 'https://ha.mr#' + made.slice(made.indexOf('#') + 1)
+      $('short').textContent = $('short').href = made
+      $('hamr').textContent = $('hamr').href = hamr
+      $('warn-link').textContent = made
+      $('short-pct').textContent = shorterBy(made, link)
+      $('hamr-pct').textContent = shorterBy(hamr, link)
+      $('result').hidden = false
+      for (const b of document.querySelectorAll('.copy')) b.textContent = 'Copy'
+    } catch (err) {
+      $('result').hidden = true
+      $('error').textContent = err instanceof TypeError ? 'The board could not be reached. It may be offline.' : err.message
+    } finally {
+      $('shorten').disabled = false
+      $('shorten').textContent = 'Shorten'
+    }
+  })
+
+  for (const button of document.querySelectorAll('.copy')) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($(button.dataset.for).textContent)
+        button.textContent = 'Copied'
+      } catch {
+        button.textContent = 'Select and copy'
+      }
+    })
+  }
+
+  window.addEventListener('hashchange', route)
+  route()
+</script>
+</body>
+</html>

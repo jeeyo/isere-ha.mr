@@ -12,19 +12,14 @@ const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/vectors.json')
 const get = (p, init) => fetch(BASE + p, { redirect: 'manual', ...init });
 
 describe(`ha.mr over HTTP (${BASE})`, () => {
-  it('serves the #-link page at /v1/, sends / to the web page, and serves the dictionaries', async () => {
-    for (const p of ['/v1/', '/v1']) {
+  it('serves the page at / and /index.html, and the dictionaries', async () => {
+    for (const p of ['/', '/index.html', '/?anything']) {
       const page = await get(p);
       assert.equal(page.status, 200, p);
-      assert.match(page.headers.get('content-type'), /text\/html/);
-      assert.match(await page.text(), /expand\?/);
+      assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8', p);
+      assert.equal(await page.text(), fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8'), p);
     }
-    const root = await get('/');
-    assert.equal(root.status, 302);
-    assert.match(root.headers.get('location'), /^https:\/\//);
-    // only versioned links expand
-    assert.equal((await get(`/?${encodeURIComponent(vectors[0].payload)}`)).status, 404);
-    assert.equal((await get('/v2/')).status, 404);
+    assert.equal((await get('/v1/')).status, 404);
     assert.equal((await get('/index.js')).status, 404);
     const r = await get('/tld.bin');
     assert.equal(r.status, 200);
@@ -36,25 +31,20 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
       const s = await get(`/shorten?url=${encodeURIComponent(v.link)}`);
       assert.equal(s.status, 200, await s.clone().text());
       assert.match(s.headers.get('content-type'), /text\/plain/);
-      assert.equal(await s.text(), `${new URL(BASE).origin}/v1/#${v.payload}\n`);
+      assert.equal(await s.text(), `${new URL(BASE).origin}/#${v.payload}\n`);
 
-      // what app/go.html asks for /v1/#<payload>
-      const e = await get(`/v1/expand?${encodeURIComponent(v.payload)}`);
+      // what app/index.html asks for /#<payload>
+      const e = await get(`/expand?${encodeURIComponent(v.payload)}`);
       assert.equal(e.status, 200);
       assert.match(e.headers.get('content-type'), /text\/plain/);
       assert.equal(await e.text(), `${v.expands}\n`);
-
-      // the same, for a client without JavaScript
-      const r = await get(`/v1/?${encodeURIComponent(v.payload)}`);
-      assert.equal(r.status, 302);
-      assert.equal(r.headers.get('location'), v.expands);
     });
   }
 
   it('shortens a POSTed link to plain text', async () => {
     const r = await get('/shorten', { method: 'POST', body: 'https://github.com/p2r3/ha.mr\n' });
     assert.equal(r.status, 200);
-    assert.equal((await r.text()).trim(), `${new URL(BASE).origin}/v1/#${vectors[0].payload}`);
+    assert.equal((await r.text()).trim(), `${new URL(BASE).origin}/#${vectors[0].payload}`);
   });
 
   it('lets any origin call /shorten (CORS), including a preflight', async () => {
@@ -70,7 +60,7 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     const r = await get(`/shorten?url=${encodeURIComponent(vectors[0].link)}`, {
       headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'short.example' },
     });
-    assert.equal((await r.text()).trim(), `https://short.example/v1/#${vectors[0].payload}`);
+    assert.equal((await r.text()).trim(), `https://short.example/#${vectors[0].payload}`);
   });
 
   it('refuses links and payloads too long to handle without starving the board', async () => {
@@ -78,21 +68,20 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     const r = await get(`/shorten?url=${encodeURIComponent(long)}`);
     assert.equal(r.status, 414);
     assert.equal(r.headers.get('access-control-allow-origin'), '*');
-    assert.equal((await get('/v1/?' + 'a'.repeat(400))).status, 414);
-    assert.equal((await get('/v1/expand?' + 'a'.repeat(400))).status, 414);
+    assert.equal((await get('/expand?' + 'a'.repeat(400))).status, 414);
   });
 
   it('answers 400 for a payload that is not a short link (not UTF-8), and for none', async () => {
-    assert.equal((await get('/v1/expand?%E0')).status, 400);
-    assert.equal((await get('/v1/expand')).status, 400);
+    assert.equal((await get('/expand?%E0')).status, 400);
+    assert.equal((await get('/expand')).status, 400);
   });
 
   it('answers 400 for links it cannot shorten and payloads it cannot expand', async () => {
     assert.equal((await get('/shorten')).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('ftp://example.com/')}`)).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('https://u:p@example.com/')}`)).status, 400);
-    assert.equal((await get('/v1/?not%7Bvalid')).status, 400);
-    assert.equal((await get('/v1/?%E0%A4%A')).status, 400);
+    assert.equal((await get('/expand?not%7Bvalid')).status, 400);
+    assert.equal((await get('/expand?%E0%A4%A')).status, 400);
     assert.equal((await get('/shorten', { method: 'PUT', body: 'x' })).status, 405);
   });
 });

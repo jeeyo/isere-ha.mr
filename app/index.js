@@ -1,20 +1,15 @@
-// The app's one handler; isère sends it every request. What it does:
-//   GET /shorten?url=<link>      the short link, https://jeee.you/v1/#<payload>, as text; POST
+// The app's API; isère sends it every request that isn't a file in app/. What it does:
+//   GET /shorten?url=<link>      the short link, https://jeee.you/#<payload>, as text; POST
 //                                /shorten takes the link as the body. The payload is exactly
 //                                ha.mr's, so https://ha.mr#<payload> is the same link on ha.mr
-//   GET /v1/  (or /v1)           go.html, for a short link: a # never reaches a server, so the
-//                                page asks /v1/expand where the link goes, shows it, and goes
-//                                there when asked, as ha.mr does
-//   GET /v1/expand?<payload>     the link a percent-encoded payload stands for, as text
-//   GET /v1/?<payload>           302 to that link (for clients without JavaScript); either
-//                                answers 400 if the payload isn't a short link
-//   GET /                        302 to the web page (env.home_url)
+//   GET /expand?<payload>        the link a percent-encoded payload stands for, as text; 400
+//                                if the payload isn't a short link
 //
-// Versions: the path says how the payload was made, so the algorithm can change without
-// breaking links already out. v1 is ha.mr's compressor and its 83-character alphabet. A new
-// one gets /v2/ beside it; /v1/ links keep expanding exactly as they do now, for good.
-// Nothing is stored: the short link is the long one, compressed (see hamr.js). The .bin
-// dictionaries next to this file are also served as they are, at /tld.bin and so on.
+// The page is index.html, which isère serves from flash at / without running any JavaScript
+// on the board: it makes short links, and opens them (a # never reaches a server, so the page
+// reads the payload and asks /expand). Nothing is stored: the short link is the long one,
+// compressed (see hamr.js). The .bin dictionaries next to this file are also served as they
+// are, at /tld.bin and so on.
 //
 // Public use: /shorten answers any origin (CORS), so a static page elsewhere can call it;
 // links and payloads are capped (env.max_link_length, env.max_payload_length), since the
@@ -23,9 +18,6 @@
 import { compress, decompress, LinkError } from './hamr.js'
 
 const CORS = { 'access-control-allow-origin': '*' }
-
-// the version /shorten makes links in; every version ever published keeps expanding
-const VERSION = 1
 
 const text = (body, status = 200, headers = {}) =>
   new Response(body, { status, headers: { 'content-type': 'text/plain', ...headers } })
@@ -78,8 +70,10 @@ async function shorten(request, env, query) {
     if (e instanceof LinkError) return text(`${e.message}\n`, 400, CORS)
     throw e
   }
-  return text(`${baseUrl(request, env)}/v${VERSION}/#${payload}\n`, 200, CORS)
+  return text(`${baseUrl(request, env)}/#${payload}\n`, 200, CORS)
 }
+
+const notAllowed = (allow) => new Response('method not allowed\n', { status: 405, headers: { allow } })
 
 export default {
   async fetch(request, env) {
@@ -89,31 +83,14 @@ export default {
       if (request.method === 'OPTIONS') {
         return new Response(null, { status: 204, headers: { ...CORS, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } })
       }
-      if (!get && request.method !== 'POST') {
-        return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD, POST' } })
-      }
+      if (!get && request.method !== 'POST') return notAllowed('GET, HEAD, POST')
       return shorten(request, env, query)
     }
-    if (path === '/v1/expand') {
-      if (!get) return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } })
-      if (!query) return text('give the payload as /v1/expand?<percent-encoded payload>\n', 400, CORS)
+    if (path === '/expand') {
+      if (!get) return notAllowed('GET, HEAD')
+      if (!query) return text('give the payload as /expand?<percent-encoded payload>\n', 400, CORS)
       const r = expand(query, env)
       return r.error || text(`${r.target}\n`, 200, { ...CORS, 'cache-control': IMMUTABLE })
-    }
-    if (path === '/v1/' || path === '/v1') {
-      if (!get) return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } })
-      if (query) {
-        const r = expand(query, env)
-        return r.error || new Response(null, { status: 302, headers: { location: r.target, 'cache-control': IMMUTABLE } })
-      }
-      // the hash never reaches a server: go.html reads it in the browser. Every short link
-      // opens through this page, so it is cached briefly: an old copy must not outlive a change.
-      return new Response(isere.asset('go.html').text(), {
-        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
-      })
-    }
-    if (path === '/' && !query && get) {
-      return new Response(null, { status: 302, headers: { location: env.home_url || 'https://jeeyo.github.io/jeee.you/' } })
     }
     return text('not found; GET /shorten?url=<link> makes a short link\n', 404)
   },

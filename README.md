@@ -4,26 +4,23 @@ A URL shortener with no database, running on a microcontroller: [ha.mr](https://
 
 ```
 $ curl 'https://jeee.you/shorten?url=https://github.com/p2r3/ha.mr'
-https://jeee.you/v1/#OhvUjZg4]p;g
+https://jeee.you/#OhvUjZg4]p;g
 ```
 
-**A jeee.you link is a ha.mr link on another domain.** The part after the `#` is exactly what [ha.mr](https://ha.mr) makes of the link, in ha.mr's own 83-character alphabet, so `jeee.you/v1/#OhvUjZg4]p;g` and `ha.mr#OhvUjZg4]p;g` open the same page. `tests/engine.test.mjs` checks the board against ha.mr's own `compress()` and `decompress()` for every link in `tests/vectors.json`. The difference is who decodes: ha.mr's page decodes in your browser and asks before it redirects; here the browser hands the payload to the board, which decodes it and redirects straight away.
+**A jeee.you link is a ha.mr link on another domain.** The part after the `#` is exactly what [ha.mr](https://ha.mr) makes of the link, in ha.mr's own 83-character alphabet, so `jeee.you/#OhvUjZg4]p;g` and `ha.mr#OhvUjZg4]p;g` open the same page. `tests/engine.test.mjs` checks the board against ha.mr's own `compress()` and `decompress()` for every link in `tests/vectors.json`. Both show where a link goes before going there; the difference is who decodes: ha.mr's page decodes in your browser, here the page asks the board.
 
-The web page is `site/`, on GitHub Pages: a form that calls the API and shows both links.
+The web page is the board's too: `app/index.html`, at `https://jeee.you`, both makes short links and opens them.
 
 ## How it's served
 
 ```
-browser ── GitHub Pages (site/index.html)
-   │
-   └── https://jeee.you ── Cloudflare (TLS, cache, rate limits) ── Cloudflare Tunnel
-                                                                       │
-                       home cluster: cloudflared ── LAN ── FRDM-K64F at 10.0.0.109:8080
+browser ── https://jeee.you ── Cloudflare (TLS, cache, rate limits) ── Cloudflare Tunnel
+                                                                          │
+                          home cluster: cloudflared ── LAN ── FRDM-K64F at 10.0.0.109:8080
 ```
 
-- **Cloudflare Tunnel.** `cloudflared` runs in the home cluster (its config is in `jeeyo/home`, `k8s/manifests/jeee-you-resources/`) and connects out to Cloudflare, so no port is open at home. It routes only `/`, `/v<n>/`, `/v<n>/expand`, `/shorten` and `/__version` to the board; `/__metrics` and the dictionary files stay on the LAN.
-- **Links are versioned.** `/v1/` says the payload is ha.mr's compressor in its 83-character alphabet. If the algorithm ever changes, new links get `/v2/` and `/v1/` links keep expanding exactly as before: a version, once published, is forever. `jeee.you` alone redirects to the web page.
-- **Opening a link shows where it goes first.** A `#` never reaches a server, so `/v1/` is a small page (`app/go.html`) whose script asks the board `/v1/expand?<percent-encoded payload>` (ha.mr's alphabet includes `#`, `&`, `?` and `/`), shows the link it gets back, and goes there when you click Proceed, as ha.mr does. The page is cached for 5 minutes; every link opens through it, so an old copy must not outlive a change.
+- **Cloudflare Tunnel.** `cloudflared` runs in the home cluster (its config is in `jeeyo/home`, `k8s/manifests/jeee-you-resources/`) and connects out to Cloudflare, so no port is open at home. It routes only `/`, `/expand`, `/shorten` and `/__version` to the board; `/__metrics` and the dictionary files stay on the LAN.
+- **One page, from flash.** `/` is `app/index.html`, which isère serves straight from flash, without running any JavaScript on the board. A `#` never reaches a server, so the page itself tells a short link from a visit: with a payload, its script asks the board `/expand?<percent-encoded payload>` (ha.mr's alphabet includes `#`, `&`, `?` and `/`), shows the link it gets back, and goes there when you click Proceed, as ha.mr does; without one, it is the form that makes short links.
 - **Cloudflare caches expands.** A payload always expands to the same place, and the board says so (`cache-control: public, max-age=31536000, immutable`), so with a cache rule Cloudflare answers repeat visits itself and the board only sees the first.
 - **Cloudflare rate-limits `/shorten`.** The board sustains about 11 shortens a second (see the load test below), and a long link holds it for a third of a second with nothing else running, so a rate-limiting rule keeps one client from starving the rest.
 - **The board protects itself too:** links longer than 256 characters and payloads longer than 320 are refused with 414 (`max_link_length`, `max_payload_length` in `isere.json`), since the CPU a link costs grows with its length (about 1 s at 256 characters).
@@ -32,21 +29,19 @@ browser ── GitHub Pages (site/index.html)
 
 | | |
 |---|---|
-| `GET /v1/#<payload>` | A short link (`/v1#<payload>` works too): `/v1/` serves `app/go.html`, which asks `/v1/expand` where the link goes, shows it, and goes there on Proceed. Needs JavaScript. |
-| `GET /v1/expand?<payload>` | The link the payload stands for, as text, percent-encoded; 400 if it isn't one, 414 if it's too long. Any origin may call it (CORS). |
-| `GET /v1/?<payload>` | 302 to the link the payload stands for, percent-encoded; 400 if it isn't one, 414 if it's too long. Without JavaScript (`curl`), use this directly: `curl -i "https://jeee.you/v1/?$(node -p 'encodeURIComponent(process.argv[1])' 'OhvUjZg4]p;g')"`. |
-| `GET /` | 302 to the web page (`home_url` in `isere.json`). |
+| `GET /` | The page, `app/index.html`, served from flash. With `#<payload>` (a short link) it asks `/expand` where the link goes, shows it, and goes there on Proceed; without, it makes short links. Needs JavaScript. |
+| `GET /expand?<payload>` | The link the payload stands for, as text, percent-encoded; 400 if it isn't one, 414 if it's too long. Any origin may call it (CORS). Without JavaScript: `curl "https://jeee.you/expand?$(node -p 'encodeURIComponent(process.argv[1])' 'OhvUjZg4]p;g')"`. |
 | `GET /shorten?url=<link>` | The short link as text. Its payload, after the `#`, is ha.mr's, so `https://ha.mr#<payload>` is the same link on ha.mr. 414 for links over 256 characters. Any origin may call it (CORS). |
 | `POST /shorten` | The same, with the link as the body. |
 
-Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the scheme and host the request came in on (`X-Forwarded-Proto` and `X-Forwarded-Host` behind a proxy, else `Host`). All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
+Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the scheme and host the request came in on (`X-Forwarded-Proto` and `X-Forwarded-Host` behind a proxy, else `Host`). The API is `app/index.js`: isère hands it every request that isn't a file in `app/`, and it does its own routing. The page and the dictionaries are files in `app/`, so isère serves them as they are (`GET /`, `GET /tld.bin`).
 
 ## What is ported, and what isn't
 
 - **The engine is ha.mr's, bit for bit.** `app/hamr.js` is ha.mr's `compress()` and `decompress()` with the algorithm unchanged. `tests/vectors.json` holds what ha.mr's own code (`third_party/ha.mr/compress.js`, run by Node) makes of 42 links, and CI checks that the port reproduces every one: in Node, and over HTTP on both JS engines.
 - **The dictionaries live in flash.** As JS objects, ha.mr's 3,742 dictionary entries need about 600 KB of heap; the FRDM-K64F's JS heap is 96 KB. `tools/gen-dicts.mjs` turns them into binary assets (84 KB of flash) that `app/dict.js` binary-searches a few bytes at a time through `isere.asset()`.
-- **ha.mr's alphabet, after a `#`.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its 83-character alphabet includes `#`, `?` and `&`. jeee.you uses the same alphabet and the same place, so its payloads are ha.mr's; the board only needs them percent-encoded in a query, which `app/go.html` does. Some apps cut links short at characters like `]` or `)`, which that alphabet includes.
-- **Not ported:** ha.mr's QR code generator and its emoji and QR alphabets. The web page (`site/`) is new and much smaller: a form that calls the API.
+- **ha.mr's alphabet, after a `#`.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its 83-character alphabet includes `#`, `?` and `&`. jeee.you uses the same alphabet and the same place, so its payloads are ha.mr's; the board only needs them percent-encoded in a query, which `app/index.html` does. Some apps cut links short at characters like `]` or `)`, which that alphabet includes.
+- **Not ported:** ha.mr's QR code generator and its emoji and QR alphabets. The web page (`app/index.html`) is new and much smaller.
 - **Links are parsed strictly.** isère's `URL` is minimal, so `parseLink()` does what ha.mr gets from a browser's URL parser for http(s) links (lower-cased host, default ports dropped, `.` and `..` segments resolved). It refuses other protocols, credentials, and non-ASCII host names (a browser would punycode those; isère can't).
 
 ## On the FRDM-K64F
@@ -66,7 +61,7 @@ The long-link cost is BigInt arithmetic: ha.mr holds the whole link as one numbe
 
 ### Load test
 
-`node tools/load.mjs --url http://10.0.0.109:8080 --md`, run from a node of the home cluster (wired, as `cloudflared` is), 15 s per cell, 29 November 2026, jeee.you 0.4.0 on isère 28d1007 (0.5.0 only moved the links under `/v1/`), JerryScript. Each client sends its next request as soon as the last is answered, over keep-alive. An expand is the `/v1/?<payload>` request the board answers (measured before `/v1/expand`, which does the same work and answers with text); the page at `/v1/` in front of it is cached.
+`node tools/load.mjs --url http://10.0.0.109:8080 --md`, run from a node of the home cluster (wired, as `cloudflared` is), 15 s per cell, 29 November 2026, jeee.you 0.4.0 on isère 28d1007, JerryScript. Each client sends its next request as soon as the last is answered, over keep-alive. An expand is the request that opening a short link makes (measured as a 302 before `/expand`, which does the same work and answers with text); the page in front of it comes from flash.
 
 | workload | clients | req/s | p50 | p99 | errors |
 |---|---:|---:|---:|---:|---|
@@ -82,7 +77,6 @@ The long-link cost is BigInt arithmetic: ha.mr holds the whole link as one numbe
 | shorten (158-char link) | 2 | 3.3 | 619 ms | 658 ms | 0 |
 | shorten (158-char link) | 4 | 3.5 | 930 ms | 1860 ms | 0 |
 | shorten (158-char link) | 8 | 3.2 | 1407 ms | 6426 ms | 3× 503, 7452× refused |
-pod "hamr-load" deleted from default namespace
 
 - **The board saturates at one client.** It has one CPU and one JS engine, so a second client only adds queueing: about 28 expands, 11 typical shortens or 3.3 long shortens a second, however many ask.
 - **Four connections, then refusals.** isère keeps 4 connection slots; at 8 clients the others are refused at connect (or answered 503 when no slot can be freed), and every client that gets in is still served.
@@ -109,7 +103,7 @@ ISERE_URL=http://<board ip>:8080 node --test tests/http.test.mjs
 node tools/load.mjs --url http://<board ip>:8080        # the load test above
 ```
 
-The page: open `site/index.html` with `?api=http://<board ip>:8080` to try it against a board on the LAN. Pushing `site/` to `main` deploys it to GitHub Pages (`.github/workflows/pages.yml`).
+The page is `app/index.html`, so it ships with the firmware: open `http://<board ip>:8080/` (or the Linux build's) to try it.
 
 After changing `third_party/ha.mr/compress.js`, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write; CI fails if they're stale. `AGENTS.md` has the rest of what developing an isère app takes.
 

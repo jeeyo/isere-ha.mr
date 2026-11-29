@@ -70,56 +70,83 @@ describe('the same links as ha.mr', () => {
     }
   });
 
-  // app/go.html, the page at /v1/ that a short link opens: it asks /v1/expand where the
-  // payload goes (here answered by the port itself) and shows it before going there
-  const page = fs.readFileSync(path.join(ROOT, 'app/go.html'), 'utf8');
+  // app/index.html, the one page at /: with #<payload> it asks /expand where the link goes
+  // (here answered by the port itself) and shows it before going there; without one it makes
+  // short links with /shorten (answered by the port too)
+  const page = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
-  const openHash = async (hash, pathname = '/v1/', answer) => {
+  const load = async (hash, answer) => {
     const els = {};
-    const el = (id) => (els[id] ??= { hidden: false, textContent: '', href: '', focused: false, focus() { this.focused = true; } });
+    const listeners = {};
+    const el = (id) => (els[id] ??= {
+      hidden: false, textContent: '', href: '', value: '', disabled: false, focused: false,
+      focus() { this.focused = true; },
+      addEventListener(type, fn) { listeners[`${id}:${type}`] = fn; },
+    });
     const asked = [];
     const fetch = async (url) => {
       asked.push(url);
       if (answer) return answer;
+      const query = url.slice(url.indexOf('?') + 1);
       try {
-        const target = decompress(decodeURIComponent(url.slice(url.indexOf('?') + 1)));
-        return { ok: true, status: 200, text: async () => `${target}\n` };
+        const body = url.startsWith('/shorten?')
+          ? `https://jeee.you/#${compress(new URLSearchParams(query).get('url'))}`
+          : decompress(decodeURIComponent(query));
+        return { ok: true, status: 200, text: async () => `${body}\n` };
       } catch (e) {
         return { ok: false, status: 400, text: async () => `not a short link: ${e.message}\n` };
       }
     };
-    await vm.runInNewContext(script, {
-      location: { hash, pathname },
-      document: { getElementById: el },
-      fetch, decodeURIComponent, encodeURIComponent,
+    const classes = new Set();
+    const shown = await vm.runInNewContext(script, {
+      location: { hash },
+      document: {
+        getElementById: el,
+        querySelectorAll: () => [],
+        body: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } },
+      },
+      window: { addEventListener(type, fn) { listeners[`window:${type}`] = fn; } },
+      fetch, decodeURIComponent, encodeURIComponent, URLSearchParams,
     });
-    const shown = ['loading', 'ask', 'bad', 'empty'].filter((id) => !el(id).hidden);
-    return { asked, shown, el };
+    const state = () => ['loading', 'ask', 'bad'].filter((id) => !el(id).hidden);
+    return { asked, el, listeners, classes, state, shown };
   };
 
-  it('shows where /v1/#<payload> goes, asked of /v1/expand, before going (app/go.html)', async () => {
+  it('opens /#<payload>: asks /expand where it goes and shows it before going (app/index.html)', async () => {
     for (const v of vectors) {
-      const r = await openHash('#' + v.payload);
-      assert.deepEqual(r.asked, [`/v1/expand?${encodeURIComponent(v.payload)}`], v.link);
-      assert.deepEqual(r.shown, ['ask'], v.link);
+      const r = await load('#' + v.payload);
+      assert.deepEqual(r.asked, [`/expand?${encodeURIComponent(v.payload)}`], v.link);
+      assert.ok(r.el('make').hidden && !r.el('open').hidden && r.classes.has('opening'), v.link);
+      assert.deepEqual(r.state(), ['ask'], v.link);
       assert.equal(r.el('to').textContent, v.expands, v.link);
       assert.equal(r.el('go').href, v.expands, v.link);
-      assert.equal(r.el('host').textContent, new URL(v.expands).host, v.link);
       assert.ok(r.el('go').focused, v.link);
       // a browser may percent-encode some of ha.mr's characters in the address bar
-      assert.deepEqual((await openHash('#' + encodeURI(v.payload))).asked, r.asked, v.link);
-      // jeee.you/v1#<payload>, without the slash, asks the same
-      assert.deepEqual((await openHash('#' + v.payload, '/v1')).asked, r.asked, v.link);
+      assert.deepEqual((await load('#' + encodeURI(v.payload))).asked, r.asked, v.link);
     }
-    const empty = await openHash('');
-    assert.deepEqual(empty.asked, []);
-    assert.deepEqual(empty.shown, ['empty']);
-    const bad = await openHash('#zz', '/v1/', { ok: false, status: 400, text: async () => 'not a short link: no code matches\n' });
-    assert.deepEqual(bad.shown, ['bad']);
+    const bad = await load('#zz', { ok: false, status: 400, text: async () => 'not a short link: no code matches\n' });
+    assert.deepEqual(bad.state(), ['bad']);
     assert.match(bad.el('why').textContent, /not a jeee\.you short link/);
     // never a link to anything but http(s), whatever the answer
-    const odd = await openHash('#x', '/v1/', { ok: true, status: 200, text: async () => 'javascript:alert(1)\n' });
-    assert.deepEqual(odd.shown, ['bad']);
+    const odd = await load('#x', { ok: true, status: 200, text: async () => 'javascript:alert(1)\n' });
+    assert.deepEqual(odd.state(), ['bad']);
     assert.equal(odd.el('go').href, '');
+  });
+
+  it('makes short links at / with no payload, and opens one when the # changes (app/index.html)', async () => {
+    const r = await load('');
+    assert.deepEqual(r.asked, []);
+    assert.ok(!r.el('make').hidden && r.el('open').hidden && !r.classes.has('opening'));
+    const v = vectors[0];
+    r.el('url').value = v.link.replace(/^https:\/\//, '');
+    await r.listeners['form:submit']({ preventDefault() {} });
+    assert.deepEqual(r.asked, [`/shorten?url=${encodeURIComponent(v.link)}`]);
+    assert.equal(r.el('short').textContent, `https://jeee.you/#${v.payload}`);
+    assert.equal(r.el('hamr').href, `https://ha.mr#${v.payload}`);
+    assert.equal(r.el('warn-link').textContent, `https://jeee.you/#${v.payload}`);
+    assert.match(r.el('short-pct').textContent, /^\d+% (shorter|longer)$|^same length$/);
+    assert.ok(!r.el('result').hidden);
+    assert.equal(r.el('error').textContent, '');
+    assert.ok(r.listeners['window:hashchange'], 'listens for the # changing');
   });
 });

@@ -3,7 +3,7 @@
 //
 //   node tools/load.mjs [--url http://10.0.0.109:8080] [--seconds 15] [--conns "1 2 4 8"] [--md]
 //
-// Workloads: expanding a short link (what the page at /v1/ asks), shortening a typical link, and shortening a
+// Workloads: expanding a short link (what the page at / asks), shortening a typical link, and shortening a
 // 158-character one, the longest in tests/vectors.json. Each client waits for its answer
 // before sending the next request (keep-alive, like a browser or Cloudflare's tunnel), so
 // throughput is what the board sustains, and the latency includes the queue behind other
@@ -28,7 +28,7 @@ const typical = vectors.find((v) => v.link === 'https://github.com/p2r3/ha.mr') 
 const longest = vectors.reduce((a, b) => (b.link.length > a.link.length ? b : a));
 
 const workloads = [
-  { name: `expand (${typical.payload.length}-char payload)`, path: `/v1/expand?${encodeURIComponent(typical.payload)}`, status: 200 },
+  { name: `expand (${typical.payload.length}-char payload)`, path: `/expand?${encodeURIComponent(typical.payload)}`, status: 200 },
   { name: `shorten (${typical.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(typical.link)}`, status: 200 },
   { name: `shorten (${longest.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(longest.link)}`, status: 200 },
 ];
