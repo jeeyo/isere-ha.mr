@@ -28,7 +28,7 @@ const typical = vectors.find((v) => v.link === 'https://github.com/p2r3/ha.mr') 
 const longest = vectors.reduce((a, b) => (b.link.length > a.link.length ? b : a));
 
 const workloads = [
-  { name: `expand (${typical.payload.length}-char payload)`, path: `/?${typical.payload}`, status: 302 },
+  { name: `expand (${typical.payload.length}-char payload)`, path: `/?${encodeURIComponent(typical.payload)}`, status: 302 },
   { name: `shorten (${typical.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(typical.link)}`, status: 200 },
   { name: `shorten (${longest.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(longest.link)}`, status: 200 },
 ];

@@ -9,8 +9,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = (process.env.ISERE_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
 const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/vectors.json'), 'utf8'));
-const hamr = await import('../third_party/ha.mr/compress.js');
-const { HA_MR } = await import('../site/hamr-link.js');
 const get = (p, init) => fetch(BASE + p, { redirect: 'manual', ...init });
 
 describe(`ha.mr over HTTP (${BASE})`, () => {
@@ -32,11 +30,11 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
       const body = await s.json();
       assert.equal(body.payload, v.payload);
       assert.equal(body.expands, v.expands);
-      assert.equal(body.short, `${new URL(BASE).origin}/?${v.payload}`);
-      assert.equal(body.hash_short, `${new URL(BASE).origin}/#${hamr.compress(v.link, HA_MR)}`);
-      assert.equal(body.hamr, `https://ha.mr#${hamr.compress(v.link, HA_MR)}`);
+      assert.equal(body.short, `${new URL(BASE).origin}/#${v.payload}`);
+      assert.equal(body.hamr, `https://ha.mr#${v.payload}`);
 
-      const r = await get(`/?${v.payload}`);
+      // what app/hash.html sends on for /#<payload>
+      const r = await get(`/?${encodeURIComponent(v.payload)}`);
       assert.equal(r.status, 302);
       assert.equal(r.headers.get('location'), v.expands);
     });
@@ -45,7 +43,7 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
   it('shortens a POSTed link to plain text', async () => {
     const r = await get('/shorten', { method: 'POST', body: 'https://github.com/p2r3/ha.mr\n' });
     assert.equal(r.status, 200);
-    assert.equal((await r.text()).trim(), `${new URL(BASE).origin}/?${vectors[0].payload}`);
+    assert.equal((await r.text()).trim(), `${new URL(BASE).origin}/#${vectors[0].payload}`);
   });
 
   it('lets any origin call /shorten (CORS), including a preflight', async () => {
@@ -61,7 +59,7 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     const r = await get(`/shorten?url=${encodeURIComponent(vectors[0].link)}`, {
       headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'short.example' },
     });
-    assert.equal((await r.text()).trim(), `https://short.example/?${vectors[0].payload}`);
+    assert.equal((await r.text()).trim(), `https://short.example/#${vectors[0].payload}`);
   });
 
   it('refuses links and payloads too long to handle without starving the board', async () => {
@@ -76,7 +74,8 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     assert.equal((await get('/shorten')).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('ftp://example.com/')}`)).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('https://u:p@example.com/')}`)).status, 400);
-    assert.equal((await get('/?not$valid')).status, 400);
+    assert.equal((await get('/?not%7Bvalid')).status, 400);
+    assert.equal((await get('/?%E0%A4%A')).status, 400);
     assert.equal((await get('/shorten', { method: 'PUT', body: 'x' })).status, 405);
   });
 });

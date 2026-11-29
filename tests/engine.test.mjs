@@ -24,9 +24,8 @@ globalThis.isere = {
   },
 };
 
-const { compress, decompress, parseLink, respell, LinkError } = await import('../app/hamr.js');
+const { compress, decompress, parseLink, HA_MR_ASCII, LinkError } = await import('../app/hamr.js');
 const hamr = await import('../third_party/ha.mr/compress.js');
-const { HA_MR, hamrPayload, hamrLink } = await import('../site/hamr-link.js');
 
 describe('engine (Node)', () => {
   for (const v of vectors) {
@@ -45,7 +44,7 @@ describe('engine (Node)', () => {
   });
 
   it('refuses payloads outside the alphabet', () => {
-    assert.throws(() => decompress('abc$'), LinkError);
+    for (const bad of ['abc{', 'a b', 'abc%', 'é']) assert.throws(() => decompress(bad), LinkError, bad);
   });
 
   it('parses like a WHATWG URL for http(s)', () => {
@@ -61,46 +60,39 @@ describe('engine (Node)', () => {
   });
 });
 
-// The page shows each short link on ha.mr too (site/hamr-link.js): the same number, spelled in
-// ha.mr's alphabet. It must be exactly what ha.mr's own code makes of the link, and expand back.
-describe('the same links on ha.mr', () => {
-  for (const v of vectors) {
-    it(`respells ${v.payload} as ha.mr would`, () => {
-      const theirs = hamrPayload(v.payload);
-      assert.equal(theirs, hamr.compress(v.link, HA_MR));
-      assert.equal(hamr.decompress(theirs, HA_MR), v.expands);
-    });
-  }
-
-  it('respells on the board (app/hamr.js) as ha.mr spells', () => {
-    for (const v of vectors) assert.equal(respell(v.payload), hamr.compress(v.link, HA_MR), v.link);
+// A short link's payload is ha.mr's: what ha.mr's own code makes of the link, which ha.mr
+// expands back. tests/vectors.json comes from that code too; this checks it directly.
+describe('the same links as ha.mr', () => {
+  it('compresses to exactly ha.mr\'s payload, which ha.mr expands back', () => {
+    for (const v of vectors) {
+      assert.equal(compress(v.link), hamr.compress(v.link, HA_MR_ASCII), v.link);
+      assert.equal(hamr.decompress(compress(v.link), HA_MR_ASCII), v.expands, v.link);
+    }
   });
 
-  // app/hash.html, the page at / that turns https://jeee.you/#<ha.mr spelling> into /?<ours>
+  // app/hash.html, the page at / that sends https://jeee.you/#<payload> on as /?<encoded>
   const page = fs.readFileSync(path.join(ROOT, 'app/hash.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
   const openHash = (hash) => {
     const result = { to: null, text: '' };
-    const msg = { set textContent(t) { result.text = t; }, set innerHTML(t) { result.text = t; } };
+    const msg = { set innerHTML(t) { result.text = t; } };
     vm.runInNewContext(script, {
       location: { hash, replace: (to) => { result.to = to; } },
       document: { getElementById: () => msg },
-      BigInt, decodeURIComponent,
+      decodeURIComponent, encodeURIComponent,
     });
     return result;
   };
 
-  it('opens /#<ha.mr spelling> as /?<ours> in the browser (app/hash.html)', () => {
+  it('sends /#<payload> on to the board as /?<encoded payload> (app/hash.html)', () => {
     for (const v of vectors) {
-      assert.equal(openHash('#' + hamr.compress(v.link, HA_MR)).to, `/?${v.payload}`, v.link);
+      const to = openHash('#' + v.payload).to;
+      assert.equal(to, `/?${encodeURIComponent(v.payload)}`, v.link);
+      assert.equal(decompress(decodeURIComponent(to.slice(2))), v.expands, v.link);
+      // a browser may percent-encode some of ha.mr's characters in the address bar
+      assert.equal(openHash('#' + encodeURI(v.payload)).to, to, v.link);
     }
     assert.equal(openHash('').to, null);
-    assert.equal(openHash('#bad\u00e9').to, null);
-    assert.match(openHash('#bad\u00e9').text, /not a short link/);
-  });
-
-  it('builds ha.mr links the way ha.mr does', () => {
-    const v = vectors.find((x) => x.link === 'https://github.com/p2r3/ha.mr') || vectors[0];
-    assert.equal(hamrLink(v.payload), `https://ha.mr#${hamr.compress(v.link, HA_MR)}`);
+    assert.match(openHash('').text, /Make one/);
   });
 });

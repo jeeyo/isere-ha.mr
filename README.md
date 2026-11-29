@@ -4,13 +4,12 @@ A URL shortener with no database, running on a microcontroller: [ha.mr](https://
 
 ```
 $ curl 'https://jeee.you/shorten?url=https://github.com/p2r3/ha.mr'
-https://jeee.you/?xG_rgckF1v9BN
-$ curl -i 'https://jeee.you/?xG_rgckF1v9BN'
-HTTP/2 302
-location: https://github.com/p2r3/ha.mr
+https://jeee.you/#OhvUjZg4]p;g
 ```
 
-The web page is `site/`, on GitHub Pages; it calls the API from the browser, and shows each short link on [ha.mr](https://ha.mr) as well: the same number in ha.mr's alphabet (`site/hamr-link.js`), which ha.mr itself expands to the same link. `tests/engine.test.mjs` checks that against ha.mr's own `compress()` and `decompress()` for every link in `tests/vectors.json`.
+**A jeee.you link is a ha.mr link on another domain.** The part after the `#` is exactly what [ha.mr](https://ha.mr) makes of the link, in ha.mr's own 83-character alphabet, so `jeee.you/#OhvUjZg4]p;g` and `ha.mr#OhvUjZg4]p;g` open the same page. `tests/engine.test.mjs` checks the board against ha.mr's own `compress()` and `decompress()` for every link in `tests/vectors.json`. The difference is who decodes: ha.mr's page decodes in your browser and asks before it redirects; here the browser hands the payload to the board, which decodes it and redirects straight away.
+
+The web page is `site/`, on GitHub Pages: a form that calls the API and shows both links.
 
 ## How it's served
 
@@ -23,7 +22,8 @@ browser ── GitHub Pages (site/index.html)
 ```
 
 - **Cloudflare Tunnel.** `cloudflared` runs in the home cluster (its config is in `jeeyo/home`, `k8s/manifests/hamr-resources/`) and connects out to Cloudflare, so no port is open at home. It routes only `/`, `/shorten` and `/__version` to the board; `/__metrics` and the dictionary files stay on the LAN.
-- **Cloudflare caches expands.** A short link always expands to the same place, and the board says so (`cache-control: public, max-age=31536000, immutable`), so with a cache rule Cloudflare answers repeat visits itself and the board only sees the first.
+- **Opening a link takes two requests.** A `#` never reaches a server, so `/` is a small page (`app/hash.html`) whose script sends the payload on as `/?<percent-encoded payload>` (ha.mr's alphabet includes `#`, `&`, `?` and `/`), and the board answers that with a 302. The page is cached for 5 minutes; every link opens through it, so an old copy must not outlive a change.
+- **Cloudflare caches expands.** A payload always expands to the same place, and the board says so (`cache-control: public, max-age=31536000, immutable`), so with a cache rule Cloudflare answers repeat visits itself and the board only sees the first.
 - **Cloudflare rate-limits `/shorten`.** The board sustains about 11 shortens a second (see the load test below), and a long link holds it for a third of a second with nothing else running, so a rate-limiting rule keeps one client from starving the rest.
 - **The board protects itself too:** links longer than 256 characters and payloads longer than 320 are refused with 414 (`max_link_length`, `max_payload_length` in `isere.json`), since the CPU a link costs grows with its length (about 1 s at 256 characters).
 
@@ -31,18 +31,18 @@ browser ── GitHub Pages (site/index.html)
 
 | | |
 |---|---|
-| `GET /?<payload>` | 302 to the link the payload stands for; 400 if it isn't one, 414 if it's too long. |
-| `GET /#<payload>` | The same link in ha.mr's 83-character spelling: `/` serves a small page (`app/hash.html`) whose script respells the payload and goes to `/?<payload>`. |
-| `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands, hash_short, hamr }`. 414 for links over 256 characters. Any origin may call it (CORS). |
+| `GET /#<payload>` | A short link: `/` serves `app/hash.html`, which sends the payload on to `/?<payload>`. Needs JavaScript. |
+| `GET /?<payload>` | 302 to the link the payload stands for, percent-encoded; 400 if it isn't one, 414 if it's too long. Without JavaScript (`curl`), use this directly: `curl -i "https://jeee.you/?$(node -p 'encodeURIComponent(process.argv[1])' 'OhvUjZg4]p;g')"`. |
+| `GET /shorten?url=<link>` | The short link as text; `&format=json` (or `Accept: application/json`) gives `{ short, payload, expands, hamr }`, `hamr` being the same link on ha.mr. 414 for links over 256 characters. Any origin may call it (CORS). |
 | `POST /shorten` | The same, with the link as the body. |
 
 Short links use `base_url` (under `env` in `isere.json`) when it is set, otherwise the scheme and host the request came in on (`X-Forwarded-Proto` and `X-Forwarded-Host` behind a proxy, else `Host`). All of it is `app/index.js`: isère hands it every request, and it does its own routing. The dictionaries are files in `app/`, so isère also serves them as they are (`GET /tld.bin`).
 
 ## What is ported, and what isn't
 
-- **The engine is ha.mr's, bit for bit.** `app/hamr.js` is ha.mr's `compress()` and `decompress()` with the algorithm unchanged. `tests/vectors.json` holds what ha.mr's own code (`third_party/ha.mr/compress.js`, run by Node) makes of 43 links, and CI checks that the port reproduces every one: in Node, and over HTTP on both JS engines.
+- **The engine is ha.mr's, bit for bit.** `app/hamr.js` is ha.mr's `compress()` and `decompress()` with the algorithm unchanged. `tests/vectors.json` holds what ha.mr's own code (`third_party/ha.mr/compress.js`, run by Node) makes of 42 links, and CI checks that the port reproduces every one: in Node, and over HTTP on both JS engines.
 - **The dictionaries live in flash.** As JS objects, ha.mr's 3,742 dictionary entries need about 600 KB of heap; the FRDM-K64F's JS heap is 96 KB. `tools/gen-dicts.mjs` turns them into binary assets (84 KB of flash) that `app/dict.js` binary-searches a few bytes at a time through `isere.asset()`.
-- **Two spellings of the same number.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its 83-character alphabet includes `#`, `?` and `&`. Here the board decodes, so the default short link carries the payload in the query string, in the 66 characters a URL never escapes (`A-Z a-z 0-9 - . _ ~`): `jeee.you/?xG_rgckF1v9BN`. It works anywhere, `curl` included, with one 302. The same number in ha.mr's spelling works too, after a `#`: `jeee.you/#OhvUjZg4]p;g`, about 5% shorter and with exactly ha.mr's payload (`ha.mr#OhvUjZg4]p;g` is the same link). That form needs JavaScript: the board serves a small page at `/` that respells the hash and goes to the `/?` link. Some apps also cut links at characters like `]` or `)`, which ha.mr's alphabet includes.
+- **ha.mr's alphabet, after a `#`.** ha.mr puts its payload after a `#`, where the browser decodes it and no server ever sees it, so its 83-character alphabet includes `#`, `?` and `&`. jeee.you uses the same alphabet and the same place, so its payloads are ha.mr's; the board only needs them percent-encoded in a query, which `app/hash.html` does. Some apps cut links short at characters like `]` or `)`, which that alphabet includes.
 - **Not ported:** ha.mr's QR code generator and its emoji and QR alphabets. The web page (`site/`) is new and much smaller: a form that calls the API.
 - **Links are parsed strictly.** isère's `URL` is minimal, so `parseLink()` does what ha.mr gets from a browser's URL parser for http(s) links (lower-cased host, default ports dropped, `.` and `..` segments resolved). It refuses other protocols, credentials, and non-ASCII host names (a browser would punycode those; isère can't).
 
@@ -63,26 +63,28 @@ The long-link cost is BigInt arithmetic: ha.mr holds the whole link as one numbe
 
 ### Load test
 
-`node tools/load.mjs --url http://10.0.0.109:8080 --md`, over the LAN, 15 s per cell, 29 November 2026, isère 28d1007, JerryScript. Each client sends its next request as soon as the last is answered, over keep-alive.
+`node tools/load.mjs --url http://10.0.0.109:8080 --md`, run from a node of the home cluster (wired, as `cloudflared` is), 15 s per cell, 29 November 2026, jeee.you 0.4.0 on isère 28d1007, JerryScript. Each client sends its next request as soon as the last is answered, over keep-alive. An expand is the `/?<payload>` request the board answers; the page at `/` in front of it is cached.
 
 | workload | clients | req/s | p50 | p99 | errors |
 |---|---:|---:|---:|---:|---|
-| expand (13-char payload) | 1 | 23.3 | 41 ms | 65 ms | 0 |
-| expand (13-char payload) | 2 | 28.0 | 71 ms | 88 ms | 0 |
-| expand (13-char payload) | 4 | 28.2 | 108 ms | 217 ms | 0 |
-| expand (13-char payload) | 8 | 27.8 | 147 ms | 622 ms | 1292 refused |
-| shorten (29-char link) | 1 | 10.4 | 95 ms | 117 ms | 0 |
-| shorten (29-char link) | 2 | 11.4 | 176 ms | 203 ms | 0 |
-| shorten (29-char link) | 4 | 11.5 | 267 ms | 535 ms | 0 |
-| shorten (29-char link) | 8 | 11.5 | 363 ms | 1543 ms | 1331 refused |
-| shorten (158-char link) | 1 | 3.1 | 311 ms | 410 ms | 0 |
-| shorten (158-char link) | 2 | 3.4 | 607 ms | 705 ms | 0 |
-| shorten (158-char link) | 4 | 3.5 | 911 ms | 1868 ms | 0 |
-| shorten (158-char link) | 8 | 3.7 | 1243 ms | 5281 ms | 1292 refused |
+| expand (12-char payload) | 1 | 26.0 | 38 ms | 51 ms | 0 |
+| expand (12-char payload) | 2 | 27.9 | 72 ms | 78 ms | 0 |
+| expand (12-char payload) | 4 | 28.0 | 108 ms | 217 ms | 0 |
+| expand (12-char payload) | 8 | 25.2 | 164 ms | 750 ms | 6× 503, 6885× refused |
+| shorten (29-char link) | 1 | 10.8 | 92 ms | 97 ms | 0 |
+| shorten (29-char link) | 2 | 11.1 | 182 ms | 186 ms | 0 |
+| shorten (29-char link) | 4 | 11.2 | 273 ms | 548 ms | 0 |
+| shorten (29-char link) | 8 | 10.0 | 417 ms | 1761 ms | 4× 503, 7546× refused |
+| shorten (158-char link) | 1 | 3.2 | 311 ms | 406 ms | 0 |
+| shorten (158-char link) | 2 | 3.3 | 619 ms | 658 ms | 0 |
+| shorten (158-char link) | 4 | 3.5 | 930 ms | 1860 ms | 0 |
+| shorten (158-char link) | 8 | 3.2 | 1407 ms | 6426 ms | 3× 503, 7452× refused |
+pod "hamr-load" deleted from default namespace
 
-- **The board saturates at one client.** It has one CPU and one JS engine, so a second client only adds queueing: about 28 expands, 11 typical shortens or 3.5 long shortens a second, however many ask.
-- **Four connections, then refusals.** isère keeps 4 connection slots; at 8 clients the other 4 are refused at connect, and every client that gets in is still served.
-- **It holds up.** After all twelve cells (about 3 minutes flat out) the JS engine had never been replaced, the JS heap was at 44 KB of 96 KB, and the lowest free C heap was 76 KB of the 189 KB.
+- **The board saturates at one client.** It has one CPU and one JS engine, so a second client only adds queueing: about 28 expands, 11 typical shortens or 3.3 long shortens a second, however many ask.
+- **Four connections, then refusals.** isère keeps 4 connection slots; at 8 clients the others are refused at connect (or answered 503 when no slot can be freed), and every client that gets in is still served.
+- **It holds up.** After all twelve cells (about 3 minutes flat out) the JS engine had never been replaced, the JS heap was at 45 KB of 96 KB, and the lowest free C heap was 76 KB of the 189 KB.
+- **Measure from a wired host.** The same run from a laptop on Wi-Fi swung between a third and the full throughput from one run to the next, with p99s in seconds: the board's own time per request (`Server-Timing`) stayed at 94 ms for a typical shorten throughout.
 - **Through Cloudflare** expands of popular links never reach the board, and `/shorten` is rate-limited before it does, so these figures are the board's ceiling, not the site's.
 
 ## Build, run, test

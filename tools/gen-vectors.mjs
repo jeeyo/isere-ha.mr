@@ -1,6 +1,7 @@
 // Golden test vectors from ha.mr's own engine (third_party/ha.mr/compress.js, run by Node
-// with a real WHATWG URL): what each link compresses to in the path-safe alphabet, and
-// what that payload expands back to. The port in app/ must produce exactly these.
+// with a real WHATWG URL): what each link compresses to in ha.mr's ASCII alphabet (exactly
+// what https://ha.mr makes), and what that payload expands back to. The port in app/ must
+// produce exactly these.
 //
 //   node tools/gen-vectors.mjs           write tests/vectors.json
 //   node tools/gen-vectors.mjs --check   fail if it is out of date
@@ -11,7 +12,8 @@ import { compress, decompress } from '../third_party/ha.mr/compress.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'tests/vectors.json');
-const PATH_SAFE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split('');
+// ha.mr's (github.com/p2r3/ha.mr, docs/alphabets.js, outputAlphabetASCII)
+const HA_MR_ASCII = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz".split('');
 
 const LINKS = [
   // known second-level domains and TLDs
@@ -64,8 +66,8 @@ const LINKS = [
 ];
 
 const vectors = LINKS.map((link) => {
-  const payload = compress(link, PATH_SAFE);
-  return { link, payload, expands: decompress(payload, PATH_SAFE) };
+  const payload = compress(link, HA_MR_ASCII);
+  return { link, payload, expands: decompress(payload, HA_MR_ASCII) };
 });
 const json = JSON.stringify(vectors, null, 2) + '\n';
 

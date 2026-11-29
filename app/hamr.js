@@ -20,12 +20,10 @@ const subalphabets = [
   "!#$&'()*+,-.0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz%",
 ]
 
-// The output alphabet: the 66 characters a URL never needs escaped, so a payload can sit
-// in a query string (`/?<payload>`) where a server sees it. ha.mr's own ASCII alphabet
-// includes # and ?, which work only after the # of its links, where no server looks.
-export const PATH_SAFE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split('')
-
-// ha.mr's own ASCII alphabet (github.com/p2r3/ha.mr, docs/alphabets.js), for links after a #
+// The output alphabet: ha.mr's own, 83 ASCII characters (github.com/p2r3/ha.mr,
+// docs/alphabets.js), so a payload is exactly what ha.mr makes of the link. It includes # and
+// ?, so a short link carries it after a # (https://jeee.you/#<payload>), and a request to the
+// board percent-encodes it (/?<encoded payload>).
 export const HA_MR_ASCII = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz".split('')
 
 // the dictionaries, opened on first use
@@ -138,11 +136,6 @@ function stringToNumber(string, alphabet) {
   return number
 }
 
-// a payload spelled in one alphabet, spelled in another: the number underneath is the same
-export function respell(payload, from = PATH_SAFE, to = HA_MR_ASCII) {
-  return numberToString(stringToNumber(payload, from), to)
-}
-
 // ----------------------------------------------------------------- IPv6
 
 function numberToIPv6(number) {
@@ -188,7 +181,7 @@ function ipv6ToNumber(input) {
 // ------------------------------------------------------------- compress
 
 // ha.mr's compress(): the link as a payload in `alphabet` (not a full link)
-export function compress(input, alphabet = PATH_SAFE) {
+export function compress(input, alphabet = HA_MR_ASCII) {
   const { tld: tldDict, sld: sldDict, domain: domainDict, path: pathDict } = d()
   let number = 1n
 
@@ -383,7 +376,7 @@ export function compress(input, alphabet = PATH_SAFE) {
 // ----------------------------------------------------------- decompress
 
 // ha.mr's decompress(): the full link a payload stands for
-export function decompress(input, alphabet = PATH_SAFE) {
+export function decompress(input, alphabet = HA_MR_ASCII) {
   const { tld: tldDict, sld: sldDict, domain: domainDict, path: pathDict } = d()
   let number = stringToNumber(input, alphabet)
 

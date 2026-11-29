@@ -14,35 +14,18 @@
 <body>
 <p id="msg">Opening the link…</p>
 <script>
-  // A short link in ha.mr's 83-character alphabet, after the # (https://jeee.you/#<payload>),
-  // exactly as ha.mr spells it. The board can't see a #, so this page respells the payload in
-  // the 66 characters a query string carries and goes to /?<payload>, which the board
-  // answers with the 302. The same respelling as site/hamr-link.js, the other way round.
+  // A short link is https://jeee.you/#<payload>, the payload exactly as ha.mr spells it. A #
+  // never reaches a server, so this page sends the payload to the board as a query,
+  // percent-encoded (ha.mr's alphabet has # & ? and /), and the board answers with the 302.
   (function () {
-    var HA_MR = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz"
-    var JEEE_YOU = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'
-    var msg = document.getElementById('msg')
-    var payload = decodeURIComponent(location.hash.slice(1)).replace(/\s/g, '')
-    if (!payload) {
-      msg.innerHTML = 'Short links with no database. Make one at <a href="https://jeeyo.github.io/jeee.you/">jeeyo.github.io/jeee.you</a>.'
-      return
-    }
-    try {
-      var number = BigInt(0), size = BigInt(HA_MR.length)
-      for (var i = payload.length - 1; i >= 0; i--) {
-        var digit = HA_MR.indexOf(payload[i])
-        if (digit < 0) throw new Error('invalid character ' + payload[i])
-        number = number * size + BigInt(digit) + BigInt(1)
-      }
-      var out = '', base = BigInt(JEEE_YOU.length)
-      while (number > BigInt(0)) {
-        number = number - BigInt(1)
-        out += JEEE_YOU[Number(number % base)]
-        number = number / base
-      }
-      location.replace('/?' + out)
-    } catch (e) {
-      msg.textContent = 'This is not a short link: ' + e.message + '.'
+    var payload = location.hash.slice(1)
+    try { payload = decodeURIComponent(payload) } catch (e) {}
+    payload = payload.replace(/\s/g, '')
+    if (payload) {
+      location.replace('/?' + encodeURIComponent(payload))
+    } else {
+      document.getElementById('msg').innerHTML =
+        'Short links with no database. Make one at <a href="https://jeeyo.github.io/jeee.you/">jeeyo.github.io/jeee.you</a>.'
     }
   })()
 </script>
