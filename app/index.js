@@ -5,10 +5,17 @@
 //                                { short, payload, expands }.
 // Nothing is stored: the short link is the long one, compressed (see hamr.js). The .bin
 // dictionaries next to this file are also served as they are, at /tld.bin and so on.
+//
+// Public use: /shorten answers any origin (CORS), so a static page elsewhere can call it;
+// links and payloads are capped (env.max_link_length, env.max_payload_length), since the
+// board spends about 3.7 ms of CPU per character shortening and nothing else runs meanwhile;
+// and behind a proxy, short links take the scheme and host it forwards.
 import { compress, decompress, LinkError } from './hamr.js'
 
-const text = (body, status = 200) =>
-  new Response(body, { status, headers: { 'content-type': 'text/plain' } })
+const CORS = { 'access-control-allow-origin': '*' }
+
+const text = (body, status = 200, headers = {}) =>
+  new Response(body, { status, headers: { 'content-type': 'text/plain', ...headers } })
 
 // the path and the raw query of request.url (http://<host><path>?<query>)
 function split(url) {
@@ -17,7 +24,8 @@ function split(url) {
   return { path, query: q < 0 ? '' : url.slice(q + 1) }
 }
 
-function expand(payload) {
+function expand(payload, env) {
+  if (payload.length > (env.max_payload_length || 320)) return text('not a short link: too long\n', 414)
   let target
   try {
     target = decompress(decodeURIComponent(payload))
@@ -30,22 +38,33 @@ function expand(payload) {
   return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'public, max-age=31536000, immutable' } })
 }
 
+// where short links point: env.base_url, else the scheme and host the request came in on
+// (X-Forwarded-Proto and X-Forwarded-Host when a proxy such as Tailscale Funnel is in front)
+function baseUrl(request, env) {
+  if (env.base_url) return env.base_url.replace(/\/$/, '')
+  const h = request.headers
+  const proto = (h.get('x-forwarded-proto') || 'http').split(',')[0].trim()
+  const host = (h.get('x-forwarded-host') || h.get('host') || 'localhost').split(',')[0].trim()
+  return `${proto === 'https' ? 'https' : 'http'}://${host}`
+}
+
 async function shorten(request, env, query) {
   const params = new URLSearchParams(query)
   const link = request.method === 'POST' ? (await request.text()).trim() : params.get('url')
-  if (!link) return text('give the link as ?url=<link> or as the POST body\n', 400)
+  if (!link) return text('give the link as ?url=<link> or as the POST body\n', 400, CORS)
+  const max = env.max_link_length || 256
+  if (link.length > max) return text(`links are limited to ${max} characters here\n`, 414, CORS)
   let payload
   try {
     payload = compress(link)
   } catch (e) {
-    if (e instanceof LinkError) return text(`${e.message}\n`, 400)
+    if (e instanceof LinkError) return text(`${e.message}\n`, 400, CORS)
     throw e
   }
-  const base = env.base_url || `http://${request.headers.get('host') || 'localhost'}`
-  const short = `${base.replace(/\/$/, '')}/?${payload}`
+  const short = `${baseUrl(request, env)}/?${payload}`
   const json = params.get('format') === 'json' || (request.headers.get('accept') || '').indexOf('application/json') >= 0
-  if (json) return Response.json({ short, payload, expands: decompress(payload) })
-  return text(`${short}\n`)
+  if (json) return Response.json({ short, payload, expands: decompress(payload) }, { headers: CORS })
+  return text(`${short}\n`, 200, CORS)
 }
 
 export default {
@@ -53,6 +72,9 @@ export default {
     const { path, query } = split(request.url)
     const get = request.method === 'GET' || request.method === 'HEAD'
     if (path === '/shorten') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: { ...CORS, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, accept', 'access-control-max-age': '86400' } })
+      }
       if (!get && request.method !== 'POST') {
         return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD, POST' } })
       }
@@ -60,7 +82,7 @@ export default {
     }
     if (path === '/' && query) {
       if (!get) return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } })
-      return expand(query)
+      return expand(query, env)
     }
     return text('not found; GET /shorten?url=<link> makes a short link\n', 404)
   },

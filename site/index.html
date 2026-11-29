@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jeee.you</title>
+<meta name="description" content="A URL shortener with no database, served by a microcontroller: the short link is the long one, compressed.">
+<style>
+  :root {
+    --bg: #f6f4ef; --fg: #1d1b18; --muted: #6b665d; --line: #d9d4c8;
+    --accent: #c2410c; --accent-fg: #fff; --ok: #166534; --err: #b91c1c; --card: #fffdf8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412; --fg: #ece8df; --muted: #9b958a; --line: #34312b;
+      --accent: #f97316; --accent-fg: #151412; --ok: #4ade80; --err: #f87171; --card: #1c1a17;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 72px 16px 48px; }
+  h1 { font: 600 2.4rem/1.1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 32px; }
+  form { display: flex; gap: 8px; }
+  input {
+    flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: var(--fg);
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  button {
+    padding: 12px 18px; font: 600 1rem/1 inherit; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-fg); cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  .result {
+    margin-top: 20px; padding: 16px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; display: none;
+  }
+  .result.show { display: block; }
+  .short { display: flex; gap: 8px; align-items: center; }
+  .short a {
+    flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--fg);
+    font: 1.05rem/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .short button { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 8px 12px; font-size: 0.9rem; }
+  .meta { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  .error { color: var(--err); margin-top: 16px; min-height: 1.5em; }
+  .how { margin-top: 56px; color: var(--muted); font-size: 0.95rem; border-top: 1px solid var(--line); padding-top: 20px; }
+  .how p { margin: 0 0 10px; }
+  .how a { color: inherit; }
+  code { font: 0.9em ui-monospace, "SF Mono", Menlo, monospace; }
+  @media (max-width: 480px) { form { flex-direction: column; } h1 { font-size: 2rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>jeee.you</h1>
+  <p class="lede">A URL shortener with no database. The short link <em>is</em> the long one, compressed, so there is nothing to store and nothing to look up.</p>
+
+  <form id="form">
+    <input id="url" type="url" required placeholder="https://example.com/a/long/link" autocomplete="off" autofocus aria-label="Link to shorten">
+    <button id="go" type="submit">Shorten</button>
+  </form>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="result" id="result" aria-live="polite">
+    <div class="short">
+      <a id="short" href="#" rel="noopener"></a>
+      <button id="copy" type="button">Copy</button>
+    </div>
+    <div class="meta" id="meta"></div>
+  </div>
+
+  <div class="how">
+    <p>Links are compressed with <a href="https://github.com/p2r3/ha.mr">ha.mr</a>'s Huffman dictionaries of common domains and URL fragments, and redirected by an NXP FRDM-K64F microcontroller (120 MHz, 256 KB of RAM) running <a href="https://github.com/jeeyo/isere">isère</a>, a JavaScript runtime for small boards.</p>
+    <p>Links up to 256 characters, http and https only. Source: <a href="https://github.com/jeeyo/jeee.you">jeeyo/jeee.you</a>.</p>
+  </div>
+</main>
+<script>
+  // the board's API, through the Cloudflare Tunnel; ?api=http://10.0.0.109:8080 tries another
+  const API = new URLSearchParams(location.search).get('api') || 'https://jeee.you'
+
+  const $ = (id) => document.getElementById(id)
+  const form = $('form'), input = $('url'), go = $('go'), error = $('error')
+  const result = $('result'), short = $('short'), meta = $('meta'), copy = $('copy')
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    let link = input.value.trim()
+    if (!/^https?:\/\//i.test(link)) link = 'https://' + link
+    error.textContent = ''
+    go.disabled = true
+    go.textContent = 'Shortening…'
+    try {
+      const res = await fetch(`${API}/shorten?format=json&url=${encodeURIComponent(link)}`)
+      if (!res.ok) {
+        const why = res.status === 429 ? 'Too many links at once; try again in a minute.' : (await res.text()).trim()
+        throw new Error(why || `The board answered ${res.status}.`)
+      }
+      const body = await res.json()
+      short.textContent = short.href = body.short
+      const saved = link.length - body.short.length
+      meta.textContent = saved > 0
+        ? `${body.short.length} characters instead of ${link.length}.`
+        : `${body.short.length} characters (this link doesn't compress well).`
+      result.classList.add('show')
+      copy.textContent = 'Copy'
+    } catch (err) {
+      result.classList.remove('show')
+      error.textContent = err instanceof TypeError ? 'The board could not be reached. It may be offline.' : err.message
+    } finally {
+      go.disabled = false
+      go.textContent = 'Shorten'
+    }
+  })
+
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(short.href)
+      copy.textContent = 'Copied'
+    } catch {
+      copy.textContent = 'Select and copy'
+    }
+  })
+</script>
+</body>
+</html>

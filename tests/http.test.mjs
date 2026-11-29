@@ -41,6 +41,30 @@ describe(`ha.mr over HTTP (${BASE})`, () => {
     assert.equal((await r.text()).trim(), `${new URL(BASE).origin}/?${vectors[0].payload}`);
   });
 
+  it('lets any origin call /shorten (CORS), including a preflight', async () => {
+    const r = await get(`/shorten?format=json&url=${encodeURIComponent(vectors[0].link)}`, { headers: { origin: 'https://example.org' } });
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+    const p = await get('/shorten', { method: 'OPTIONS', headers: { origin: 'https://example.org', 'access-control-request-method': 'POST' } });
+    assert.equal(p.status, 204);
+    assert.equal(p.headers.get('access-control-allow-origin'), '*');
+    assert.match(p.headers.get('access-control-allow-methods'), /POST/);
+  });
+
+  it('builds short links from the forwarded scheme and host behind a proxy', async () => {
+    const r = await get(`/shorten?url=${encodeURIComponent(vectors[0].link)}`, {
+      headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'short.example' },
+    });
+    assert.equal((await r.text()).trim(), `https://short.example/?${vectors[0].payload}`);
+  });
+
+  it('refuses links and payloads too long to handle without starving the board', async () => {
+    const long = 'https://example.com/' + 'a'.repeat(300);
+    const r = await get(`/shorten?url=${encodeURIComponent(long)}`);
+    assert.equal(r.status, 414);
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+    assert.equal((await get('/?' + 'a'.repeat(400))).status, 414);
+  });
+
   it('answers 400 for links it cannot shorten and payloads it cannot expand', async () => {
     assert.equal((await get('/shorten')).status, 400);
     assert.equal((await get(`/shorten?url=${encodeURIComponent('ftp://example.com/')}`)).status, 400);
