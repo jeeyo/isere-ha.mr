@@ -73,24 +73,26 @@ describe('the same links as ha.mr', () => {
   // app/hash.html, the page at / that sends https://jeee.you/#<payload> on as /?<encoded>
   const page = fs.readFileSync(path.join(ROOT, 'app/hash.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
-  const openHash = (hash) => {
+  const openHash = (hash, pathname = '/v1/') => {
     const result = { to: null, text: '' };
     const msg = { set innerHTML(t) { result.text = t; } };
     vm.runInNewContext(script, {
-      location: { hash, replace: (to) => { result.to = to; } },
+      location: { hash, pathname, replace: (to) => { result.to = to; } },
       document: { getElementById: () => msg },
       decodeURIComponent, encodeURIComponent,
     });
     return result;
   };
 
-  it('sends /#<payload> on to the board as /?<encoded payload> (app/hash.html)', () => {
+  it('sends /v1/#<payload> on to the board as /v1/?<encoded payload> (app/hash.html)', () => {
     for (const v of vectors) {
       const to = openHash('#' + v.payload).to;
-      assert.equal(to, `/?${encodeURIComponent(v.payload)}`, v.link);
-      assert.equal(decompress(decodeURIComponent(to.slice(2))), v.expands, v.link);
+      assert.equal(to, `/v1/?${encodeURIComponent(v.payload)}`, v.link);
+      assert.equal(decompress(decodeURIComponent(to.slice('/v1/?'.length))), v.expands, v.link);
       // a browser may percent-encode some of ha.mr's characters in the address bar
       assert.equal(openHash('#' + encodeURI(v.payload)).to, to, v.link);
+      // jeee.you/v1#<payload>, without the slash, goes to the same place
+      assert.equal(openHash('#' + v.payload, '/v1').to, to, v.link);
     }
     assert.equal(openHash('').to, null);
     assert.match(openHash('').text, /Make one/);

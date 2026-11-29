@@ -14,15 +14,16 @@
 <body>
 <p id="msg">Opening the link…</p>
 <script>
-  // A short link is https://jeee.you/#<payload>, the payload exactly as ha.mr spells it. A #
-  // never reaches a server, so this page sends the payload to the board as a query,
-  // percent-encoded (ha.mr's alphabet has # & ? and /), and the board answers with the 302.
+  // A short link is https://jeee.you/v1/#<payload>, the payload exactly as ha.mr spells it. A
+  // # never reaches a server, so this page sends the payload to the board as a query on the
+  // same version's path (/v1/?...), percent-encoded (ha.mr's alphabet has # & ? and /), and the
+  // board answers with the 302.
   (function () {
     var payload = location.hash.slice(1)
     try { payload = decodeURIComponent(payload) } catch (e) {}
     payload = payload.replace(/\s/g, '')
     if (payload) {
-      location.replace('/?' + encodeURIComponent(payload))
+      location.replace(location.pathname.replace(/\/?$/, '/') + '?' + encodeURIComponent(payload))
     } else {
       document.getElementById('msg').innerHTML =
         'Short links with no database. Make one at <a href="https://jeeyo.github.io/jeee.you/">jeeyo.github.io/jeee.you</a>.'

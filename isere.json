@@ -1,9 +1,10 @@
 {
   "name": "isere-hamr",
   "description": "ha.mr's link compressor: a URL shortener with no database",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "env": {
     "base_url": "",
+    "home_url": "https://jeeyo.github.io/jeee.you/",
     "max_link_length": 256,
     "max_payload_length": 320
   }

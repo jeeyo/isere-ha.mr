@@ -1,11 +1,17 @@
 // The app's one handler; isère sends it every request. What it does:
-//   GET /shorten?url=<link>      the short link, https://jeee.you/#<payload>, as text; POST
+//   GET /shorten?url=<link>      the short link, https://jeee.you/v1/#<payload>, as text; POST
 //                                /shorten takes the link as the body. ?format=json (or Accept:
-//                                application/json) answers { short, payload, expands, hamr },
-//                                hamr being the same link on ha.mr: the payload is exactly ha.mr's
-//   GET /                        hash.html, for a short link: a # never reaches a server, so
-//                                the page sends the payload on as /?<percent-encoded payload>
-//   GET /?<payload>              302 to the link the payload stands for; 400 if it isn't one
+//                                application/json) answers { short, payload, expands, hamr,
+//                                version }, hamr being the same link on ha.mr: the payload is
+//                                exactly ha.mr's
+//   GET /v1/  (or /v1)           hash.html, for a short link: a # never reaches a server, so
+//                                the page sends the payload on as /v1/?<percent-encoded payload>
+//   GET /v1/?<payload>           302 to the link the payload stands for; 400 if it isn't one
+//   GET /                        302 to the web page (env.home_url)
+//
+// Versions: the path says how the payload was made, so the algorithm can change without
+// breaking links already out. v1 is ha.mr's compressor and its 83-character alphabet. A new
+// one gets /v2/ beside it; /v1/ links keep expanding exactly as they do now, for good.
 // Nothing is stored: the short link is the long one, compressed (see hamr.js). The .bin
 // dictionaries next to this file are also served as they are, at /tld.bin and so on.
 //
@@ -16,6 +22,9 @@
 import { compress, decompress, LinkError } from './hamr.js'
 
 const CORS = { 'access-control-allow-origin': '*' }
+
+// the version /shorten makes links in; every version ever published keeps expanding
+const VERSION = 1
 
 const text = (body, status = 200, headers = {}) =>
   new Response(body, { status, headers: { 'content-type': 'text/plain', ...headers } })
@@ -66,10 +75,10 @@ async function shorten(request, env, query) {
     if (e instanceof LinkError) return text(`${e.message}\n`, 400, CORS)
     throw e
   }
-  const short = `${baseUrl(request, env)}/#${payload}`
+  const short = `${baseUrl(request, env)}/v${VERSION}/#${payload}`
   const json = params.get('format') === 'json' || (request.headers.get('accept') || '').indexOf('application/json') >= 0
   if (json) {
-    return Response.json({ short, payload, expands: decompress(payload), hamr: `https://ha.mr#${payload}` }, { headers: CORS })
+    return Response.json({ short, payload, expands: decompress(payload), hamr: `https://ha.mr#${payload}`, version: VERSION }, { headers: CORS })
   }
   return text(`${short}\n`, 200, CORS)
 }
@@ -87,7 +96,7 @@ export default {
       }
       return shorten(request, env, query)
     }
-    if (path === '/') {
+    if (path === '/v1/' || path === '/v1') {
       if (!get) return new Response('method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } })
       if (query) return expand(query, env)
       // the hash never reaches a server: hash.html reads it in the browser. Every short link
@@ -95,6 +104,9 @@ export default {
       return new Response(isere.asset('hash.html').text(), {
         headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
       })
+    }
+    if (path === '/' && !query && get) {
+      return new Response(null, { status: 302, headers: { location: env.home_url || 'https://jeeyo.github.io/jeee.you/' } })
     }
     return text('not found; GET /shorten?url=<link> makes a short link\n', 404)
   },
