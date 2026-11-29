@@ -70,31 +70,56 @@ describe('the same links as ha.mr', () => {
     }
   });
 
-  // app/hash.html, the page at / that sends https://jeee.you/#<payload> on as /?<encoded>
-  const page = fs.readFileSync(path.join(ROOT, 'app/hash.html'), 'utf8');
+  // app/go.html, the page at /v1/ that a short link opens: it asks /v1/expand where the
+  // payload goes (here answered by the port itself) and shows it before going there
+  const page = fs.readFileSync(path.join(ROOT, 'app/go.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
-  const openHash = (hash, pathname = '/v1/') => {
-    const result = { to: null, text: '' };
-    const msg = { set innerHTML(t) { result.text = t; } };
-    vm.runInNewContext(script, {
-      location: { hash, pathname, replace: (to) => { result.to = to; } },
-      document: { getElementById: () => msg },
-      decodeURIComponent, encodeURIComponent,
+  const openHash = async (hash, pathname = '/v1/', answer) => {
+    const els = {};
+    const el = (id) => (els[id] ??= { hidden: false, textContent: '', href: '', focused: false, focus() { this.focused = true; } });
+    const asked = [];
+    const fetch = async (url) => {
+      asked.push(url);
+      if (answer) return answer;
+      try {
+        const target = decompress(decodeURIComponent(url.slice(url.indexOf('?') + 1)));
+        return { ok: true, status: 200, text: async () => `${target}\n` };
+      } catch (e) {
+        return { ok: false, status: 400, text: async () => `not a short link: ${e.message}\n` };
+      }
+    };
+    await vm.runInNewContext(script, {
+      location: { hash, pathname },
+      document: { getElementById: el },
+      fetch, decodeURIComponent, encodeURIComponent,
     });
-    return result;
+    const shown = ['loading', 'ask', 'bad', 'empty'].filter((id) => !el(id).hidden);
+    return { asked, shown, el };
   };
 
-  it('sends /v1/#<payload> on to the board as /v1/?<encoded payload> (app/hash.html)', () => {
+  it('shows where /v1/#<payload> goes, asked of /v1/expand, before going (app/go.html)', async () => {
     for (const v of vectors) {
-      const to = openHash('#' + v.payload).to;
-      assert.equal(to, `/v1/?${encodeURIComponent(v.payload)}`, v.link);
-      assert.equal(decompress(decodeURIComponent(to.slice('/v1/?'.length))), v.expands, v.link);
+      const r = await openHash('#' + v.payload);
+      assert.deepEqual(r.asked, [`/v1/expand?${encodeURIComponent(v.payload)}`], v.link);
+      assert.deepEqual(r.shown, ['ask'], v.link);
+      assert.equal(r.el('to').textContent, v.expands, v.link);
+      assert.equal(r.el('go').href, v.expands, v.link);
+      assert.equal(r.el('host').textContent, new URL(v.expands).host, v.link);
+      assert.ok(r.el('go').focused, v.link);
       // a browser may percent-encode some of ha.mr's characters in the address bar
-      assert.equal(openHash('#' + encodeURI(v.payload)).to, to, v.link);
-      // jeee.you/v1#<payload>, without the slash, goes to the same place
-      assert.equal(openHash('#' + v.payload, '/v1').to, to, v.link);
+      assert.deepEqual((await openHash('#' + encodeURI(v.payload))).asked, r.asked, v.link);
+      // jeee.you/v1#<payload>, without the slash, asks the same
+      assert.deepEqual((await openHash('#' + v.payload, '/v1')).asked, r.asked, v.link);
     }
-    assert.equal(openHash('').to, null);
-    assert.match(openHash('').text, /Make one/);
+    const empty = await openHash('');
+    assert.deepEqual(empty.asked, []);
+    assert.deepEqual(empty.shown, ['empty']);
+    const bad = await openHash('#zz', '/v1/', { ok: false, status: 400, text: async () => 'not a short link: no code matches\n' });
+    assert.deepEqual(bad.shown, ['bad']);
+    assert.match(bad.el('why').textContent, /not a jeee\.you short link/);
+    // never a link to anything but http(s), whatever the answer
+    const odd = await openHash('#x', '/v1/', { ok: true, status: 200, text: async () => 'javascript:alert(1)\n' });
+    assert.deepEqual(odd.shown, ['bad']);
+    assert.equal(odd.el('go').href, '');
   });
 });

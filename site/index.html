@@ -83,7 +83,7 @@
         <a id="hamr" href="#" rel="noopener"></a>
         <button class="copy" data-for="hamr" type="button">Copy</button>
       </div>
-      <div class="meta">The payload after the # is exactly what <a href="https://ha.mr">ha.mr</a> makes of your link: the board compresses as ha.mr does. ha.mr decodes it in your browser and asks before it redirects; jeee.you's board decodes it and redirects straight away.</div>
+      <div class="meta">The payload after the # is exactly what <a href="https://ha.mr">ha.mr</a> makes of your link: the board compresses as ha.mr does. Both show where a link goes before going there: ha.mr decodes it in your browser, jeee.you asks the board.</div>
     </div>
   </div>
 
@@ -108,18 +108,19 @@
     go.disabled = true
     go.textContent = 'Shortening…'
     try {
-      const res = await fetch(`${API}/shorten?format=json&url=${encodeURIComponent(link)}`)
+      const res = await fetch(`${API}/shorten?url=${encodeURIComponent(link)}`)
       if (!res.ok) {
         const why = res.status === 429 ? 'Too many links at once; try again in a minute.' : (await res.text()).trim()
         throw new Error(why || `The board answered ${res.status}.`)
       }
-      const body = await res.json()
-      short.textContent = short.href = body.short
-      hamr.textContent = hamr.href = body.hamr
-      const saved = link.length - body.short.length
+      // the board answers the short link as text; its payload, after the #, is exactly ha.mr's
+      const made = (await res.text()).trim()
+      short.textContent = short.href = made
+      hamr.textContent = hamr.href = 'https://ha.mr#' + made.slice(made.indexOf('#') + 1)
+      const saved = link.length - made.length
       meta.textContent = saved > 0
-        ? `${body.short.length} characters instead of ${link.length}.`
-        : `${body.short.length} characters (this link doesn't compress well).`
+        ? `${made.length} characters instead of ${link.length}.`
+        : `${made.length} characters (this link doesn't compress well).`
       result.classList.add('show')
       for (const b of document.querySelectorAll('.copy')) b.textContent = 'Copy'
     } catch (err) {
