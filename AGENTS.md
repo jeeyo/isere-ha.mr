@@ -42,7 +42,7 @@ isere.json            env: base_url (""), max_link_length (256), max_payload_len
 - **The dictionaries can't be JS objects.** As objects they need about 600 KB of heap against the board's 96 KB; that is why they are binary assets read in slices. Keep it that way.
 - **CPU per character.** Shortening costs about 3.7 ms of board CPU per character (BigInt arithmetic), and nothing else runs meanwhile; the length limits in `isere.json` protect the board, with Cloudflare's rate limit on `/ha.mr/shorten` in front.
 - **After changing `third_party/ha.mr/compress.js`**, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write: CI fails on stale output.
-- The deployment's Cloudflare Tunnel config is in `jeeyo/home` (`k8s/manifests/jeee-you-resources/`), not here; it routes only `/ha.mr`, `/ha.mr/`, `/ha.mr/expand` and `/ha.mr/shorten` to the board (at `10.0.20.9:8080`, on a VLAN of its own), and the rest of jeee.you to the directory.
+- The deployment's Cloudflare Tunnel config is in `jeeyo/home` (`k8s/manifests/jeee.you/`), not here; it routes only `/ha.mr`, `/ha.mr/`, `/ha.mr/expand` and `/ha.mr/shorten` to the board (at `10.0.20.9:8080`, on a VLAN of its own), and the rest of jeee.you to the directory.
 
 ## Checking a change
 
