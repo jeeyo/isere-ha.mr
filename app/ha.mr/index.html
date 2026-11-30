@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>jeee.you</title>
+<title>jeee.you/ha.mr</title>
 <meta name="description" content="ha.mr's link compressor, ported to a microcontroller: the short link is the long one, compressed.">
 <style>
   :root {
@@ -76,7 +76,7 @@
 </head>
 <body>
 <main id="make">
-  <h1>jeee.you</h1>
+  <h1>jeee.you/ha.mr</h1>
   <p class="lede">Link <s>shortener</s> compressor ported from <a href="https://github.com/p2r3/ha.mr">ha.mr</a></p>
 
   <form id="form">
@@ -106,9 +106,9 @@
   <div class="how">
     <p><a href="https://github.com/p2r3/ha.mr">ha.mr</a> is URL-aware: it takes a link apart into its scheme, domain, path, query and fragment, and encodes each with Huffman dictionaries of common domains and URL fragments. <a href="https://youtu.be/TOr1Vvji6jA">[video]</a></p>
     <p>This port is running on <a href="https://github.com/jeeyo/isere">isère</a>, a JavaScript serverless platform, on an NXP FRDM-K64F board: a 120 MHz Arm Cortex-M4F with 1 MB of flash and 256 KB of RAM.</p>
-    <p>Source: <a href="https://github.com/jeeyo/jeee.you">github.com/jeeyo/jeee.you</a></p>
+    <p>Source: <a href="https://github.com/jeeyo/isere-ha.mr">github.com/jeeyo/isere-ha.mr</a></p>
   </div>
-  <noscript><p>This page needs JavaScript. Without it: <code>curl 'https://jeee.you/shorten?url=&lt;link&gt;'</code>, and <code>curl 'https://jeee.you/expand?&lt;percent-encoded payload&gt;'</code> for where a short link goes.</p></noscript>
+  <noscript><p>This page needs JavaScript. Without it: <code>curl 'https://jeee.you/ha.mr/shorten?url=&lt;link&gt;'</code>, and <code>curl 'https://jeee.you/ha.mr/expand?&lt;percent-encoded payload&gt;'</code> for where a short link goes.</p></noscript>
 </main>
 
 <div id="open" hidden>
@@ -120,16 +120,17 @@
   </div>
   <div id="bad" hidden>
     <p id="why"></p>
-    <p class="muted"><a href="/">Make a short link</a></p>
+    <p class="muted"><a href="/ha.mr/">Make a short link</a></p>
   </div>
 </div>
 
 <script>
-  // One page, served by the board from flash at /, for both jobs. A short link is
-  // https://jeee.you/#<payload>, the payload exactly as ha.mr spells it; a # never reaches a
-  // server, so the page itself tells the two apart: with a payload it asks the board where the
-  // link goes (/expand?<percent-encoded payload>; ha.mr's alphabet has # & ? and /) and shows
-  // it before going there, as ha.mr does; without one, it makes short links (/shorten).
+  // One page, served by the board from flash at /ha.mr/, for both jobs. A short link is
+  // https://jeee.you/ha.mr#<payload>, the payload exactly as ha.mr spells it (the board
+  // redirects /ha.mr to /ha.mr/ and the browser keeps the #); a # never reaches a server, so
+  // the page itself tells the two apart: with a payload it asks the board where the link goes
+  // (/ha.mr/expand?<percent-encoded payload>; ha.mr's alphabet has # & ? and /) and shows it
+  // before going there, as ha.mr does; without one, it makes short links (/ha.mr/shorten).
   const $ = (id) => document.getElementById(id)
 
   function showOpen(id) {
@@ -138,7 +139,7 @@
 
   function open(payload) {
     showOpen('loading')
-    return fetch('/expand?' + encodeURIComponent(payload))
+    return fetch('/ha.mr/expand?' + encodeURIComponent(payload))
       .then((r) => r.text().then((t) => {
         if (r.ok) return t.trim()
         throw new Error(r.status === 400 || r.status === 414 ? 'This is not a jeee.you short link.' : (t.trim() || `The board answered ${r.status}.`))
@@ -188,7 +189,7 @@
     $('shorten').disabled = true
     $('shorten').textContent = 'Shortening…'
     try {
-      const res = await fetch(`/shorten?url=${encodeURIComponent(link)}`)
+      const res = await fetch(`/ha.mr/shorten?url=${encodeURIComponent(link)}`)
       if (!res.ok) {
         const why = res.status === 429 ? 'Too many links at once; try again in a minute.' : (await res.text()).trim()
         throw new Error(why || `The board answered ${res.status}.`)

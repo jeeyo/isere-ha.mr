@@ -28,9 +28,9 @@ const typical = vectors.find((v) => v.link === 'https://github.com/p2r3/ha.mr') 
 const longest = vectors.reduce((a, b) => (b.link.length > a.link.length ? b : a));
 
 const workloads = [
-  { name: `expand (${typical.payload.length}-char payload)`, path: `/expand?${encodeURIComponent(typical.payload)}`, status: 200 },
-  { name: `shorten (${typical.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(typical.link)}`, status: 200 },
-  { name: `shorten (${longest.link.length}-char link)`, path: `/shorten?url=${encodeURIComponent(longest.link)}`, status: 200 },
+  { name: `expand (${typical.payload.length}-char payload)`, path: `/ha.mr/expand?${encodeURIComponent(typical.payload)}`, status: 200 },
+  { name: `shorten (${typical.link.length}-char link)`, path: `/ha.mr/shorten?url=${encodeURIComponent(typical.link)}`, status: 200 },
+  { name: `shorten (${longest.link.length}-char link)`, path: `/ha.mr/shorten?url=${encodeURIComponent(longest.link)}`, status: 200 },
 ];
 
 const lib = BASE.protocol === 'https:' ? https : http;

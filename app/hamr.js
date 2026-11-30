@@ -22,8 +22,8 @@ const subalphabets = [
 
 // The output alphabet: ha.mr's own, 83 ASCII characters (github.com/p2r3/ha.mr,
 // docs/alphabets.js), so a payload is exactly what ha.mr makes of the link. It includes # and
-// ?, so a short link carries it after a # (https://jeee.you/#<payload>), and a request to the
-// board percent-encodes it (/expand?<encoded payload>, /?<encoded payload>).
+// ?, so a short link carries it after a # (https://jeee.you/ha.mr#<payload>), and a request
+// to the board percent-encodes it (/ha.mr/expand?<encoded payload>).
 export const HA_MR_ASCII = "!#$&'()*+,-./0123456789:;=?~@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz".split('')
 
 // the dictionaries, opened on first use

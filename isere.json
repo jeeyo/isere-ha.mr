@@ -1,7 +1,7 @@
 {
   "name": "isere-hamr",
   "description": "ha.mr's link compressor: a URL shortener with no database",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "env": {
     "base_url": "",
     "max_link_length": 256,

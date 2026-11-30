@@ -70,10 +70,10 @@ describe('the same links as ha.mr', () => {
     }
   });
 
-  // app/index.html, the one page at /: with #<payload> it asks /expand where the link goes
-  // (here answered by the port itself) and shows it before going there; without one it makes
-  // short links with /shorten (answered by the port too)
-  const page = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
+  // app/ha.mr/index.html, the page at /ha.mr/: with #<payload> it asks /ha.mr/expand where the
+  // link goes (here answered by the port itself) and shows it before going there; without one
+  // it makes short links with /ha.mr/shorten (answered by the port too)
+  const page = fs.readFileSync(path.join(ROOT, 'app/ha.mr/index.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
   const load = async (hash, answer) => {
     const els = {};
@@ -89,8 +89,8 @@ describe('the same links as ha.mr', () => {
       if (answer) return answer;
       const query = url.slice(url.indexOf('?') + 1);
       try {
-        const body = url.startsWith('/shorten?')
-          ? `https://jeee.you/#${compress(new URLSearchParams(query).get('url'))}`
+        const body = url.startsWith('/ha.mr/shorten?')
+          ? `https://jeee.you/ha.mr#${compress(new URLSearchParams(query).get('url'))}`
           : decompress(decodeURIComponent(query));
         return { ok: true, status: 200, text: async () => `${body}\n` };
       } catch (e) {
@@ -112,10 +112,10 @@ describe('the same links as ha.mr', () => {
     return { asked, el, listeners, classes, state, shown };
   };
 
-  it('opens /#<payload>: asks /expand where it goes and shows it before going (app/index.html)', async () => {
+  it('opens /ha.mr#<payload>: asks /ha.mr/expand where it goes and shows it before going (app/ha.mr/index.html)', async () => {
     for (const v of vectors) {
       const r = await load('#' + v.payload);
-      assert.deepEqual(r.asked, [`/expand?${encodeURIComponent(v.payload)}`], v.link);
+      assert.deepEqual(r.asked, [`/ha.mr/expand?${encodeURIComponent(v.payload)}`], v.link);
       assert.ok(r.el('make').hidden && !r.el('open').hidden && r.classes.has('opening'), v.link);
       assert.deepEqual(r.state(), ['ask'], v.link);
       assert.equal(r.el('to').textContent, v.expands, v.link);
@@ -133,17 +133,17 @@ describe('the same links as ha.mr', () => {
     assert.equal(odd.el('go').href, '');
   });
 
-  it('makes short links at / with no payload, and opens one when the # changes (app/index.html)', async () => {
+  it('makes short links at /ha.mr/ with no payload, and opens one when the # changes (app/ha.mr/index.html)', async () => {
     const r = await load('');
     assert.deepEqual(r.asked, []);
     assert.ok(!r.el('make').hidden && r.el('open').hidden && !r.classes.has('opening'));
     const v = vectors[0];
     r.el('url').value = v.link.replace(/^https:\/\//, '');
     await r.listeners['form:submit']({ preventDefault() {} });
-    assert.deepEqual(r.asked, [`/shorten?url=${encodeURIComponent(v.link)}`]);
-    assert.equal(r.el('short').textContent, `https://jeee.you/#${v.payload}`);
+    assert.deepEqual(r.asked, [`/ha.mr/shorten?url=${encodeURIComponent(v.link)}`]);
+    assert.equal(r.el('short').textContent, `https://jeee.you/ha.mr#${v.payload}`);
     assert.equal(r.el('hamr').href, `https://ha.mr#${v.payload}`);
-    assert.equal(r.el('warn-link').textContent, `https://jeee.you/#${v.payload}`);
+    assert.equal(r.el('warn-link').textContent, `https://jeee.you/ha.mr#${v.payload}`);
     assert.match(r.el('short-pct').textContent, /^\d+% (shorter|longer)$|^same length$/);
     assert.ok(!r.el('result').hidden);
     assert.equal(r.el('error').textContent, '');
