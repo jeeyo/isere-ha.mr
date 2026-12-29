@@ -53,4 +53,4 @@ cmake -B build -DJS_RUNTIME=jerryscript && cmake --build build -j    # Linux (in
 ISERE_URL=http://127.0.0.1:8080 node --test tests/http.test.mjs
 ```
 
-Then both engines, then the board (`README.md` has the flashing command); the same HTTP tests run against `ISERE_URL=http://<board ip>:8080`.
+Then both engines, then the board (`isere/portable/frdm-k64f/AGENTS.md` has building and flashing); the same HTTP tests run against `ISERE_URL=http://<board ip>:8080`.

@@ -98,16 +98,14 @@ cmake -B build -DJS_RUNTIME=jerryscript && cmake --build build -j    # Linux (in
 ./build/isere_hamr &
 ISERE_URL=http://127.0.0.1:8080 node --test tests/http.test.mjs
 
-cmake -B build-k64f -DISERE_BOARD=frdm-k64f -DJS_RUNTIME=jerryscript && cmake --build build-k64f -j
-openocd -f interface/cmsis-dap.cfg -c "transport select swd" -f target/kx.cfg \
-  -c init -c "kinetis mdm halt" -c "program build-k64f/isere_hamr.elf verify" -c "reset run" -c shutdown
+# on the board: build and flash it as isère's guide says (the target is isere_hamr)
 ISERE_URL=http://<board ip>:8080 node --test tests/http.test.mjs
 node tools/load.mjs --url http://<board ip>:8080        # the load test above
 ```
 
 The page is `app/ha.mr/index.html`, so it ships with the firmware: open `http://<board ip>:8080/ha.mr/` (or the Linux build's) to try it.
 
-After changing `third_party/ha.mr/compress.js`, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write; CI fails if they're stale. `AGENTS.md` has the rest of what developing an isère app takes.
+After changing `third_party/ha.mr/compress.js`, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write; CI fails if they're stale. Building for the board, flashing it and reading its log are in isère's [FRDM-K64F guide](https://github.com/jeeyo/isere/blob/main/portable/frdm-k64f/AGENTS.md), and the rest of developing an isère app in its [`AGENTS.md`](https://github.com/jeeyo/isere/blob/main/AGENTS.md); both are also in `isere/`, at the version this app is pinned to.
 
 ## Licence
 
