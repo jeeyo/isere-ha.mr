@@ -89,8 +89,7 @@ The long-link cost is BigInt arithmetic: ha.mr holds the whole link as one numbe
 ## Build, run, test
 
 ```sh
-git submodule update --init isere
-git -C isere submodule update --init 3rdparty/FreeRTOS 3rdparty/quickjs 3rdparty/jerryscript 3rdparty/mbedtls 3rdparty/lwip
+npm install                                          # isère
 
 node --test tests/engine.test.mjs                    # the engine alone, in Node
 
@@ -105,7 +104,7 @@ node tools/load.mjs --url http://<board ip>:8080        # the load test above
 
 The page is `app/ha.mr/index.html`, so it ships with the firmware: open `http://<board ip>:8080/ha.mr/` (or the Linux build's) to try it.
 
-After changing `third_party/ha.mr/compress.js`, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write; CI fails if they're stale. Building for the board, flashing it and reading its log are in isère's [FRDM-K64F guide](https://github.com/jeeyo/isere/blob/main/portable/frdm-k64f/AGENTS.md), and the rest of developing an isère app in its [`AGENTS.md`](https://github.com/jeeyo/isere/blob/main/AGENTS.md); both are also in `isere/`, at the version this app is pinned to.
+After changing `third_party/ha.mr/compress.js`, run `node tools/gen-dicts.mjs` and `node tools/gen-vectors.mjs` and commit what they write; CI fails if they're stale. Building for the board, flashing it and reading its log are in isère's [FRDM-K64F guide](https://github.com/jeeyo/isere/blob/main/portable/frdm-k64f/AGENTS.md), and the rest of developing an isère app in its [`AGENTS.md`](https://github.com/jeeyo/isere/blob/main/AGENTS.md); both are also in `node_modules/@jeeyo/isere/`, at the version this app uses.
 
 ## Licence
 
