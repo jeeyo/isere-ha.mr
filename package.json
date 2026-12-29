@@ -1,1 +1,8 @@
-{ "type": "module", "private": true }
+{
+  "name": "isere-hamr",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jeeyo/isere": "^0.1.0"
+  }
+}

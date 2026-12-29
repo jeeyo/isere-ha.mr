@@ -1,6 +1,6 @@
 # isere-ha.mr
 
-This repository is an [isère](https://github.com/jeeyo/isere) app. **Read `isere/AGENTS.md` first**: it is how every isère app works (layout, `isere.json`, handlers, the JavaScript available, memory on a board, assets, building, testing, updating isère). This file covers only this app.
+This repository is an [isère](https://github.com/jeeyo/isere) app. **Run `npm install`, then read `node_modules/@jeeyo/isere/AGENTS.md` first**: it is how every isère app works (layout, `isere.json`, handlers, the JavaScript available, memory on a board, assets, building, testing, updating isère). This file covers only this app.
 
 ## What it is
 
@@ -47,10 +47,11 @@ isere.json            env: base_url (""), max_link_length (256), max_payload_len
 ## Checking a change
 
 ```sh
+npm install                                                          # isère
 node --test tests/engine.test.mjs                                    # the port, in Node
 cmake -B build -DJS_RUNTIME=jerryscript && cmake --build build -j    # Linux (in Docker on a Mac)
 ./build/isere_hamr &
 ISERE_URL=http://127.0.0.1:8080 node --test tests/http.test.mjs
 ```
 
-Then both engines, then the board (`isere/portable/frdm-k64f/AGENTS.md` has building and flashing); the same HTTP tests run against `ISERE_URL=http://<board ip>:8080`.
+Then both engines, then the board (`node_modules/@jeeyo/isere/portable/frdm-k64f/AGENTS.md` has building and flashing); the same HTTP tests run against `ISERE_URL=http://<board ip>:8080`.
