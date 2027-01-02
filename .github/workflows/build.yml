@@ -25,12 +25,12 @@ jobs:
         run: node --test tests/engine.test.mjs
 
   linux:
-    name: Linux (${{ matrix.runtime }})
+    name: Linux (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        runtime: [quickjs, jerryscript]
+        engine: [quickjs, jerryscript]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,7 +41,7 @@ jobs:
         run: npm ci
       - uses: ./node_modules/@jeeyo/isere/.github/actions/build-app
         with:
-          runtime: ${{ matrix.runtime }}
+          engine: ${{ matrix.engine }}
 
       - name: HTTP tests
         run: |
@@ -68,4 +68,4 @@ jobs:
       - uses: ./node_modules/@jeeyo/isere/.github/actions/build-app
         with:
           board: frdm-k64f
-          runtime: jerryscript
+          engine: jerryscript
