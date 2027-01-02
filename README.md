@@ -93,7 +93,7 @@ npm install                                          # isère
 
 node --test tests/engine.test.mjs                    # the engine alone, in Node
 
-cmake -B build -DJS_RUNTIME=jerryscript && cmake --build build -j    # Linux (in Docker on a Mac)
+cmake -B build -DISERE_JS_ENGINE=jerryscript && cmake --build build -j    # Linux (in Docker on a Mac)
 ./build/isere_hamr &
 ISERE_URL=http://127.0.0.1:8080 node --test tests/http.test.mjs
 
